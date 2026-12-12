@@ -2,6 +2,8 @@ name: Build Geode Mod
 
 on:
   workflow_dispatch:
+  push:
+    branches: [gd-2.2081-speed-timings]
 
 jobs:
   build:
