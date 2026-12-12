@@ -46,6 +46,8 @@ jobs:
 
     steps:
       - uses: geode-sdk/build-geode-mod/combine@main
+        with:
+          zstd: false
         id: build
 
       - uses: actions/upload-artifact@v4
