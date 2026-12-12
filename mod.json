@@ -56,6 +56,16 @@
 			"type": "bool",
 			"default": false
 		},
+		"title-speed": {
+			"name": "Speed changers",
+			"type": "title"
+		},
+		"speed-timings": {
+			"name": "Speed timings",
+			"description": "Easier to edit with the speed portal button in the editor. If not empty, speed portals are only placed at these seconds instead of at random. Format: <second> <speed>, separated by commas. Second can be 12.5 or 1:05.5, speed is 0.5x, 1x, 2x, 3x or 4x. Example: 0 1x, 15 2x, 42.5 3x, 1:10 1x",
+			"type": "string",
+			"default": ""
+		},
 		"title-generation": {
 			"name": "What to spawn",
 			"type": "title"

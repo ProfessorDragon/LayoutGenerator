@@ -30,4 +30,7 @@ class GameObjectPool {
 
    public:
     static const PoolObject* fish(std::function<float(const PoolObject*)> filter);
+
+    // returns the grounded or flying variant of the speed portal with the given object id
+    static const PoolObject* findSpeedPortal(int objectId, bool grounded);
 };

@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include "LayoutGenerator/LayoutGeneratorLayer.hpp"
 #include "LevelEditorLayer.cpp"
+#include "SpeedTimings/SpeedTimingsPopup.hpp"
 
 using namespace geode::prelude;
 
@@ -34,10 +35,21 @@ class $modify(EditorUI)
             menu_selector(LayoutGeneratorLayer::onSettingsButton));
         settingsButton->setID("settings-button"_spr);
 
+        // opens the custom speed portal timings popup
+        auto speedIcon = createSpeedSprite(speed_timings::Speed::X2);
+        speedIcon->setScale(.6f);
+        auto speedSprite = CircleButtonSprite::create(speedIcon, CircleBaseColor::DarkAqua);
+        speedSprite->setScale(0.83f);
+        auto speedButton = CCMenuItemSpriteExtra::create(
+            speedSprite, getBuilder(), menu_selector(LayoutGeneratorLayer::onSpeedTimingsButton));
+        speedButton->setID("speed-timings-button"_spr);
+
         auto menu = getChildByID("playback-menu");
         menu->addChild(buildButton);
+        menu->addChild(speedButton);
         menu->addChild(settingsButton);
         m_uiItems->addObject(buildButton);
+        m_uiItems->addObject(speedButton);
         m_uiItems->addObject(settingsButton);
         menu->updateLayout();
 

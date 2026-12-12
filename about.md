@@ -16,6 +16,13 @@ Quality gameplay not guaranteed.
 5. It will go for as long as you want. Click the stop button to stop generating.
 
 
+## Custom speed timings
+
+Click the speed portal button next to the Layout Generator button. Type the second of the song, pick the speed (0.5x, 1x, 2x, 3x, 4x) and press **Add**. The generator will place that speed portal at that second. Remove a timing with the X button.
+
+While at least one timing is set, speed portals are no longer placed at random.
+
+
 ## Custom objects
 
 The generator supports the following custom object mods. Custom objects are disabled by default - open settings to enable them once the relevant mods are installed.

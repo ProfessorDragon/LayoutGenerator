@@ -690,3 +690,12 @@ const PoolObject* GameObjectPool::fish(std::function<float(const PoolObject*)> f
 
     return std::get<0>(filtered.back());
 }
+
+const PoolObject* GameObjectPool::findSpeedPortal(int objectId, bool grounded) {
+    for (auto& fish : pool) {
+        if (!(fish.tags & PoolTag::SPEED) || fish.objectId != objectId) continue;
+        bool isGroundedVariant = fish.alignPlayer == PoolAlign::BR;
+        if (isGroundedVariant == grounded) return &fish;
+    }
+    return nullptr;
+}

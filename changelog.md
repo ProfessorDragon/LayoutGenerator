@@ -1,3 +1,8 @@
+# Unreleased
+
+- Added custom speed portal timings: pick the second and the speed in a popup in the editor
+
+
 # 1.5.0
 
 - Added support for the Big Portal mod, and potentially other custom objects in the future

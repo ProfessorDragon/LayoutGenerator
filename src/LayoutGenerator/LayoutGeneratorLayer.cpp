@@ -5,6 +5,8 @@
 #include "../PoolObject/PoolObject.hpp"
 #include "../PlayerObject.cpp"
 #include "../Settings/ObjectSettings.hpp"
+#include "../SpeedTimings/SpeedTimingsPopup.hpp"
+#include <Geode/ui/Notification.hpp>
 
 LayoutGeneratorLayer *LayoutGeneratorLayer::create()
 {
@@ -60,6 +62,83 @@ void LayoutGeneratorLayer::reset()
     m_shouldTap = PoolTap::NO;
     m_shouldTapTimer = 0;
     m_tapBalance = 3.f; // don't make the player jump straight away
+    loadSpeedTimings();
+}
+
+void LayoutGeneratorLayer::loadSpeedTimings() {
+    auto mod = Mod::get();
+
+    m_useCustomSpeedTimings = false;
+    m_speedTimings.clear();
+    m_speedTimingIndex = 0;
+    m_pendingSpeedObjectId = -1;
+    m_pendingSpeedState = 0;
+    m_speedPortalCooldown = 0;
+
+    auto result = speed_timings::parse(mod->getSettingValue<std::string>("speed-timings"));
+    m_speedTimings = result.timings;
+    // custom timings are active whenever at least one timing is set
+    m_useCustomSpeedTimings = !m_speedTimings.empty();
+
+    for (auto& timing : m_speedTimings) {
+        log::info("custom speed timing: {}s -> {}", timing.time, speed_timings::toString(timing.speed));
+    }
+
+    if (!result.errors.empty()) {
+        std::string bad;
+        for (auto& err : result.errors) {
+            if (!bad.empty()) bad += ", ";
+            bad += err;
+        }
+        log::warn("invalid speed timings: {}", bad);
+        Notification::create("Invalid speed timings skipped: " + bad, NotificationIcon::Warning)
+            ->show();
+    }
+}
+
+const PoolObject* LayoutGeneratorLayer::updateSpeedTimings(PlayerData* pd) {
+    if (!m_useCustomSpeedTimings) return nullptr;
+
+    // queue the latest timing that has been reached
+    while (m_speedTimingIndex < m_speedTimings.size() &&
+           m_speedTimings[m_speedTimingIndex].time <= m_elapsedTime) {
+        auto speed = m_speedTimings[m_speedTimingIndex].speed;
+        m_pendingSpeedObjectId = speed_timings::objectIdFor(speed);
+        switch (speed) {
+            case speed_timings::Speed::SLOW: m_pendingSpeedState = PoolState::SPEED_SLOW; break;
+            case speed_timings::Speed::NORMAL: m_pendingSpeedState = PoolState::SPEED_NORMAL; break;
+            case speed_timings::Speed::X2: m_pendingSpeedState = PoolState::SPEED_2; break;
+            case speed_timings::Speed::X3: m_pendingSpeedState = PoolState::SPEED_3; break;
+            case speed_timings::Speed::X4: m_pendingSpeedState = PoolState::SPEED_4; break;
+        }
+        m_speedTimingIndex++;
+    }
+
+    if (m_speedPortalCooldown > 0) m_speedPortalCooldown--;
+
+    if (m_pendingSpeedObjectId < 0) return nullptr;
+
+    // the player already has the requested speed
+    if (pd->state & m_pendingSpeedState) {
+        m_pendingSpeedObjectId = -1;
+        return nullptr;
+    }
+
+    // don't place on top of an object placed last frame, and give the player time to reach
+    // a portal that was just placed
+    if (m_speedPortalCooldown > 0 || !m_canPlaceNextFrame) return nullptr;
+
+    auto fish = GameObjectPool::findSpeedPortal(m_pendingSpeedObjectId,
+                                                pd->state & PoolState::GROUNDED);
+    if (!fish) {
+        log::error("speed portal {} not found in pool", m_pendingSpeedObjectId);
+        m_pendingSpeedObjectId = -1;
+        return nullptr;
+    }
+
+    placeFish(pd, fish);
+    m_speedPortalCooldown = 5;
+    return fish;
 }
 
 void LayoutGeneratorLayer::buildStart()
@@ -261,13 +340,25 @@ void LayoutGeneratorLayer::update(float dt)
         createObject(ObjectId::SPIDER_PAD, pos)->setFlipY(true);
     }
 
+    // custom speed timings take priority over everything else
+    const PoolObject *speedFish = updateSpeedTimings(pd);
+
     // place new object
     const PoolObject *fish = nullptr;
-    if (shouldPlace)
+    if (speedFish)
+    {
+        fish = speedFish;
+        m_canPlaceNextFrame = false;
+    }
+    else if (shouldPlace)
     {
         // only change gamemode, speed, and size on beat
         if (!onBeat)
             excludeTags |= PoolTag::GAMEMODE | PoolTag::SPEED | PoolTag::SIZE_;
+
+        // speed is controlled by the custom timings
+        if (m_useCustomSpeedTimings)
+            excludeTags |= PoolTag::SPEED;
 
         // experimental gameplay
         if (!mod->getSettingValue<bool>("experimental-gameplay"))
@@ -1271,6 +1362,10 @@ void LayoutGeneratorLayer::onSettingsButton(CCObject *)
     // }
 
     geode::openSettingsPopup(Mod::get(), false);
+}
+
+void LayoutGeneratorLayer::onSpeedTimingsButton(CCObject*) {
+    if (auto popup = SpeedTimingsPopup::create()) popup->show();
 }
 
 void LayoutGeneratorLayer::playtestStopped()

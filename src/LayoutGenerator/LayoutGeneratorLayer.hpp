@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../PoolObject/PoolEnums.hpp"
+#include "../SpeedTimings/SpeedTimings.hpp"
 #include <Geode/Geode.hpp>
 
 using namespace geode::prelude;
@@ -66,10 +67,31 @@ protected:
 
     float m_tapBalance = 0.f;
 
+    // custom speed changer timings (empty if disabled)
+    bool m_useCustomSpeedTimings = false;
+
+    std::vector<speed_timings::Timing> m_speedTimings;
+
+    size_t m_speedTimingIndex = 0;
+
+    // speed portal waiting to be placed, -1 if none
+    int m_pendingSpeedObjectId = -1;
+
+    int m_pendingSpeedState = 0;
+
+    // frames to wait before retrying to place the pending speed portal
+    int m_speedPortalCooldown = 0;
+
 protected:
     bool init() override;
 
     void reset();
+
+    // reads and parses the custom speed timings setting
+    void loadSpeedTimings();
+
+    // places the pending custom speed portal if possible, returns the placed fish
+    const PoolObject *updateSpeedTimings(PlayerData *pd);
 
     // start building
     void buildStart();
@@ -128,6 +150,8 @@ public:
     void onBuildButton(CCObject *);
 
     void onSettingsButton(CCObject *);
+
+    void onSpeedTimingsButton(CCObject *);
 
     void playtestStopped();
 };
