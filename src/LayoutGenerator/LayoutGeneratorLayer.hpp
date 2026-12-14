@@ -26,6 +26,9 @@ protected:
 
     float m_elapsedTime = 0.f;
 
+    // current time in the song, taken from the game's level time
+    float m_songTime = 0.f;
+
     int m_fishId = 0;
 
     float m_gamemodePortalY = 0.f;

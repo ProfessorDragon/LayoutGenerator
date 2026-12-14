@@ -44,6 +44,7 @@ void LayoutGeneratorLayer::reset()
     m_boundsFloor = 90.f;
     m_canPlaceNextFrame = true;
     m_elapsedTime = LevelEditorLayer::get()->m_levelSettings->m_songOffset + .133f; // offset for better sync
+    m_songTime = LevelEditorLayer::get()->m_levelSettings->m_songOffset;
     // m_fishId = 0; // no need to reset
     m_gamemodePortalY = 0.f;
     m_halfBeatCount = (int)(m_elapsedTime / (60.f / mod->getSettingValue<float>("bpm")) * 2.f);
@@ -101,7 +102,7 @@ const PoolObject* LayoutGeneratorLayer::updateSpeedTimings(PlayerData* pd) {
 
     // queue the latest timing that has been reached
     while (m_speedTimingIndex < m_speedTimings.size() &&
-           m_speedTimings[m_speedTimingIndex].time <= m_elapsedTime) {
+           m_speedTimings[m_speedTimingIndex].time <= m_songTime) {
         auto speed = m_speedTimings[m_speedTimingIndex].speed;
         m_pendingSpeedObjectId = speed_timings::objectIdFor(speed);
         switch (speed) {
@@ -137,6 +138,7 @@ const PoolObject* LayoutGeneratorLayer::updateSpeedTimings(PlayerData* pd) {
     }
 
     placeFish(pd, fish);
+    log::info("placed speed portal {} at song time {:.2f}s", m_pendingSpeedObjectId, m_songTime);
     m_speedPortalCooldown = 5;
     return fish;
 }
@@ -180,6 +182,16 @@ void LayoutGeneratorLayer::update(float dt)
     if (m_playerPosPauseCheck == pd->pos)
         return;
     m_playerPosPauseCheck = pd->pos;
+
+    // take the time from the game itself instead of adding up frame times, so lag, fps and
+    // speedhack can't make it drift away from the song
+    const double levelTime = editor->m_gameState.m_levelTime;
+    const bool hasLevelTime = levelTime > 0.0;
+    if (hasLevelTime)
+    {
+        m_songTime = editor->m_levelSettings->m_songOffset + (float)levelTime;
+        m_elapsedTime = m_songTime + .133f; // offset for better sync
+    }
 
     // trail
     for (auto &trail : pd->player->m_fields->m_queuedTrail)
@@ -661,7 +673,12 @@ void LayoutGeneratorLayer::update(float dt)
     if (mod->getSettingValue<bool>("debug-trail") && fish)
         placeDebugTrailBar(pd->pos);
 
-    m_elapsedTime += dt;
+    if (!hasLevelTime)
+    {
+        // fallback: count frame times
+        m_elapsedTime += dt;
+        m_songTime += dt;
+    }
     m_isClickingLastFrame = pd->isClicking();
     m_lastPlayerGamemode = pd->gamemode;
 }
