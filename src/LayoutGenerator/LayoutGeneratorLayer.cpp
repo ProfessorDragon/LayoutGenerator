@@ -731,7 +731,10 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
             // every ring patch
             if (auto ringObj = typeinfo_cast<RingObject*>(primaryObj)) {
                 if (primaryObjRect.intersectsRect(playerRect)) {
-                    pd->player->addToTouchedRings(ringObj);
+                    if (!pd->player->m_touchingRings->containsObject(ringObj)) {
+                        pd->player->m_touchingRings->addObject(ringObj);
+                    }
+                    pd->player->m_touchedRings.insert(ringObj->m_uniqueID);
                 }
             }
 

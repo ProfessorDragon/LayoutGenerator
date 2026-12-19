@@ -1,3 +1,8 @@
+# 1.5.2
+
+- Supports iOS
+
+
 # 1.5.1
 
 - Supports Geode v6.0.0
