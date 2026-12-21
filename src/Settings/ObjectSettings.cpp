@@ -27,7 +27,7 @@ void ObjectSettingsNode::generateLayout(std::unordered_map<std::string, uint32_t
         {12, 13, 47, 111, 660, 745, 1331, 1933, 10, 11, 2926, 99, 101},
         // speed portals and pads
         {200, 201, 202, 203, 1334, 35, 140, 1332, 67, 3005},
-        // rings
+        // rings and breakable block
         {36, 141, 1333, 84, 1022, 1330, 3004, 1704, 1751, 143},
     };
 

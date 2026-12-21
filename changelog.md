@@ -1,3 +1,8 @@
+# 1.5.3
+
+- Added the option to disable block generation
+
+
 # 1.5.2
 
 - Supports iOS

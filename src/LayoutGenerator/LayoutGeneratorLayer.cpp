@@ -161,9 +161,9 @@ void LayoutGeneratorLayer::update(float dt) {
     }
 
     // place object on beat (spb = seconds per beat)
-    float spb = 60.f / mod->getSettingValue<float>("bpm");
-    bool usePlayerClicks = mod->getSettingValue<bool>("use-player-clicks");
-    bool useRandomClicks = !usePlayerClicks;
+    const float spb = 60.f / mod->getSettingValue<float>("bpm");
+    const bool usePlayerClicks = mod->getSettingValue<bool>("use-player-clicks");
+    const bool useRandomClicks = !usePlayerClicks;
     bool onBeat = false;
     bool onHalfBeat = false;
     if ((int)(m_elapsedTime / spb * 2.f) > m_halfBeatCount) {
@@ -296,12 +296,15 @@ void LayoutGeneratorLayer::update(float dt) {
 
                     // ensure we have enough ground for the next fish if the player is grounded
                     // currently
-                    if (pd->state & PoolState::GROUNDED) {
+                    if (mod->getSettingValue<bool>("blocks-enabled") &&
+                        (pd->state & PoolState::GROUNDED)) {
                         log::debug("{} {} GROUNDED PLACEAGAIN", m_fishId, fish->name);
                         CCPoint pos = pd->pos;
                         pos.y -= pd->getRectSize().height / 2.f * pd->getSign();
                         pos.y -= 15.f * pd->getSign();
-                        if (!isOutOfBounds(pos.y, 30.f, pd)) createObject(ObjectId::BLOCK, pos);
+                        if (!isOutOfBounds(pos.y, 30.f, pd)) {
+                            createObject(ObjectId::BLOCK, pos);
+                        }
                     }
                 }
             }
@@ -566,6 +569,11 @@ const PoolObject* LayoutGeneratorLayer::fishLegally(PlayerData* pd, float dt, in
             !objectWhitelist.contains(fish->objectId))
             return 0.f;
 
+        // don't generate ObjectId::BLOCK
+        if (!mod->getSettingValue<bool>("blocks-enabled") && fish->objectId == ObjectId::BLOCK) {
+            return 0.f;
+        }
+
         // !! important things to never do !!
 
         // blind jumps
@@ -763,6 +771,8 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
 
     // place ground below spider taps, pads, and rings
     if (fish->tags & PoolTag::SPIDER &&
+        // only if block generation is enabled
+        mod->getSettingValue<bool>("blocks-enabled") &&
         // if usePlayerClicks is true, it won't work. the player would already have teleported
         // before it has the chance to place the block.
         (!mod->getSettingValue<bool>("use-player-clicks") || !(fish->tags & PoolTag::BLOCK)) &&
@@ -799,7 +809,9 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
             }
             pos.y += 30.f * (up ? 1 : -1);
         }
-        if (didPlace && pd->state & PoolState::GAMEMODE_WAVE) placeDBlock(pos);
+        if (didPlace && pd->state & PoolState::GAMEMODE_WAVE) {
+            placeDBlock(pos);
+        }
     }
 
     // force trigger rings when flying (AFTER spider ground)

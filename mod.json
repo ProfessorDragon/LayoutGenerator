@@ -93,6 +93,12 @@
 				3005
 			]
 		},
+		"blocks-enabled": {
+			"name": "Blocks",
+			"description": "If this is disabled, I also recommend disabling spider portals, pads, and rings.",
+			"type": "bool",
+			"default": true
+		},
 		"spike-boundary-enabled": {
 			"name": "Spikes",
 			"type": "bool",
