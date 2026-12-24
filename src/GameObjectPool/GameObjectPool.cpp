@@ -184,7 +184,7 @@ void GameObjectPool::generatePool(std::unordered_map<std::string, uint32_t> cust
 
     pool.push_back(PoolObject("wave random")
                        .withTags(PoolTag::BLOCK | PoolTag::JUMP)
-                       .withShares(BLOCK_SHARES / 4.f)
+                       .withShares(BLOCK_SHARES / 8.f)
                        .withObjectId(-1)
                        .withStates(PoolState::GAMEMODE_WAVE)
                        .withTap(PoolTap::RANDOM));

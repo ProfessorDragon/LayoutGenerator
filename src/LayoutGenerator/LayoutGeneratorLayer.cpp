@@ -433,7 +433,17 @@ void LayoutGeneratorLayer::update(float dt) {
         }
 
         if (yMin < FLT_MAX) {
-            if (!(midTrail.state & PoolState::GAMEMODE_WAVE)) {
+            // wave (slopes)
+            if ((leftTrail.state & PoolState::GAMEMODE_WAVE) &&
+                (pd->state & PoolState::GAMEMODE_WAVE)) {
+                placeSlopeBoundary(
+                    CCPoint{pd->pos.x, pd->pos.y - spikeMargin - pd->getRectSize().height / 2.f},
+                    CCPoint{pd->pos.x, pd->pos.y + spikeMargin + pd->getRectSize().height / 2.f},
+                    pd);
+            }
+
+            // not wave (spikes)
+            else {
                 float jumpShrink =
                     std::min(midMaxShrink, midTrail.state & PoolState::SIZE_MINI ? 30.f : 15.f);
                 if (leftTrail.pos.y < midTrail.pos.y - 1.f && pd->pos.y < midTrail.pos.y - 1.f &&
@@ -444,22 +454,22 @@ void LayoutGeneratorLayer::update(float dt) {
                     midTrail.isUpsideDown()) {
                     yMax -= jumpShrink;
                 }
-            }
 
-            placeSpikeBoundary(
-                spikeBottom, CCPoint{spikeX, yMin}, spikeTop, CCPoint{spikeX, yMax}, midTrail,
-                spikeMargin <= 0.f
-                    // zero spike margin will do this just for fun
-                    ? 0.f
-                    // otherwise...
-                    : (closeTheSpiderGap
-                           // when performing a spider teleport, the player uses the inner rect for
-                           // collision, which is approximately 6 units wide. (except for wave,
-                           // which is not handled.) it does not change when mini.
-                           ? 6.f
-                           : playerSize.width) +
-                          // add one spike width minus xv
-                          6.f - pd->velScaled.x);
+                placeSpikeBoundary(
+                    spikeBottom, CCPoint{spikeX, yMin}, spikeTop, CCPoint{spikeX, yMax}, midTrail,
+                    spikeMargin <= 0.f
+                        // zero spike margin will do this just for fun
+                        ? 0.f
+                        // otherwise...
+                        : (closeTheSpiderGap
+                               // when performing a spider teleport, the player uses the inner rect
+                               // for collision, which is approximately 6 units wide. (except for
+                               // wave, which is not handled.) it does not change when mini.
+                               ? 6.f
+                               : playerSize.width) +
+                              // add one spike width minus xv
+                              6.f - pd->velScaled.x);
+            }
         }
     }
 
@@ -913,24 +923,6 @@ void LayoutGeneratorLayer::placeLabel(std::string text, CCPoint pos) {
 void LayoutGeneratorLayer::placeSpikeBoundary(bool bottom, CCPoint bottomPos, bool top,
                                               CCPoint topPos, const PlayerTrailData& midTrail,
                                               float dedupDistance) {
-    // wave (slopes) (unused)
-    //         auto bottomSpike = createObject(objectId, spikeBottomPos);
-    //         if (rightPos.y < midPos.y)
-    //             bottomSpike->setRotation(90.f);
-    //         else
-    //         {
-    //             bottomSpike->setFlipX(true);
-    //             bottomSpike->setRotation(-90.f);
-    //         }
-    //         auto topSpike = createObject(objectId, spikeTopPos);
-    //         if (rightPos.y > midPos.y)
-    //         {
-    //             topSpike->setFlipY(true);
-    //             topSpike->setRotation(-90.f);
-    //         }
-    //         else
-    //             topSpike->setRotation(-90.f);
-
     // player height + spike height - 1
     const float verticalFillDist = midTrail.rectSize.height + 11.f;
 
@@ -978,6 +970,27 @@ void LayoutGeneratorLayer::placeSpikeInBounds(CCPoint pos, const PlayerTrailData
     if (!isOutOfBounds(pos.y, 12.f, trail)) {
         if (auto spike = createObject(ObjectId::SPIKE, pos)) {
             spike->setFlipY(flipY);
+        }
+    }
+}
+
+void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint bottomPos, CCPoint topPos, PlayerData* pd) {
+    placeSlopeInBounds(bottomPos, pd, false);
+    placeSlopeInBounds(topPos, pd, true);
+}
+
+void LayoutGeneratorLayer::placeSlopeInBounds(CCPoint pos, PlayerData* pd, bool isTop) {
+    const bool isMini = pd->state & PoolState::SIZE_MINI;
+    const bool isGoingUp = pd->velUnscaled.y > 0;
+    // TODO: bugged when isTop && isGoingUp
+    // if (!(isTop && isGoingUp)) return;
+    pos.x += 15.f * (isGoingUp == isTop ? 1 : -1);
+    pos.y += (isMini ? 30.f : 15.f) * (isTop ? 1 : -1);
+    if (!isOutOfBounds(pos.y, isMini ? 60.f : 30.f, pd)) {
+        if (auto spike = createObject(isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE, pos)) {
+            spike->setFlipX(isGoingUp && !isTop);
+            spike->setFlipY(isGoingUp && isTop);
+            spike->setRotation(!isGoingUp && !isTop ? 90.f : -90.f);
         }
     }
 }
