@@ -366,10 +366,14 @@ void LayoutGeneratorLayer::update(float dt) {
         for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
             auto trail = *it;
 
-            if (trail.pos.x > spikeScanRight) continue;
+            if (trail.pos.x > spikeScanRight) {
+                continue;
+            }
 
             // scan range for gravity changes
-            if (trail.pos.x < pd->pos.x - pd->velUnscaled.x * 30.f) break;
+            if (trail.pos.x < pd->pos.x - pd->velUnscaled.x * 30.f) {
+                break;
+            }
 
             if (
                 // airborne or flying or ball/spider
@@ -377,16 +381,18 @@ void LayoutGeneratorLayer::update(float dt) {
                 // black ring
                 (trail.isUpsideDown() && trail.velUnscaled.y >= 15.f) ||
                 // spider
-                (trail.fish && trail.fish->tags & PoolTag::SPIDER))
+                (trail.fish && trail.fish->tags & PoolTag::SPIDER)) {
                 spikeBottom = true;
+            }
             if (
                 // airborne or flying or ball/spider
                 trail.state & (PoolState::AIRBORNE | PoolState::HAS_BOUNDS) ||
                 // black ring
                 (!trail.isUpsideDown() && trail.velUnscaled.y <= -15.f) ||
                 // spider
-                (trail.fish && trail.fish->tags & PoolTag::SPIDER))
+                (trail.fish && trail.fish->tags & PoolTag::SPIDER)) {
                 spikeTop = true;
+            }
 
             // check for spider elements that would let the player slip through the gaps
             if (trail.pos.x > pd->pos.x - 96.f && trail.pos.x < spikeX) {
@@ -398,17 +404,21 @@ void LayoutGeneratorLayer::update(float dt) {
             }
 
             // scan range for spike positioning
-            if (trail.pos.x < spikeScanLeft) continue;
+            if (trail.pos.x < spikeScanLeft) {
+                continue;
+            }
 
             // shrink the bounds a bit more in certain gamemodes where it's too easy
             float shrink = 0.f;
-            if (trail.state & PoolState::GAMEMODE_SHIP)
+            if (trail.state & PoolState::GAMEMODE_SHIP) {
                 shrink = 10.f;
-            else if (trail.state & PoolState::GAMEMODE_WAVE &&
-                     trail.state & (PoolState::SIZE_NORMAL | PoolState::SIZE_BIG))
+            } else if (trail.state & PoolState::GAMEMODE_WAVE &&
+                       trail.state & (PoolState::SIZE_NORMAL | PoolState::SIZE_BIG)) {
                 shrink = 10.f;
-            else if (trail.state & PoolState::GAMEMODE_UFO && trail.state & PoolState::SIZE_MINI)
+            } else if (trail.state & PoolState::GAMEMODE_UFO &&
+                       trail.state & PoolState::SIZE_MINI) {
                 shrink = 10.f;
+            }
 
             float evilSpikeMargin = (trail.rectSize.height + spikeSize.height) / 2.f;
             float shrunkSpikeMargin = evilSpikeMargin + std::max(spikeMargin - shrink, 0.f);
@@ -427,11 +437,13 @@ void LayoutGeneratorLayer::update(float dt) {
                 float jumpShrink =
                     std::min(midMaxShrink, midTrail.state & PoolState::SIZE_MINI ? 30.f : 15.f);
                 if (leftTrail.pos.y < midTrail.pos.y - 1.f && pd->pos.y < midTrail.pos.y - 1.f &&
-                    !midTrail.isUpsideDown())
+                    !midTrail.isUpsideDown()) {
                     yMin += jumpShrink;
+                }
                 if (leftTrail.pos.y > midTrail.pos.y + 1.f && pd->pos.y > midTrail.pos.y + 1.f &&
-                    midTrail.isUpsideDown())
+                    midTrail.isUpsideDown()) {
                     yMax -= jumpShrink;
+                }
             }
 
             placeSpikeBoundary(
