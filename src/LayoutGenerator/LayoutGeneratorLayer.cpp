@@ -555,7 +555,6 @@ GameObject* LayoutGeneratorLayer::createObject(int key, CCPoint position) {
             return object;
         }
     }
-
     return nullptr;
 }
 
@@ -706,27 +705,35 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
         // I TRIED THIS AND IT CRASHED THE GAME BUT NOW IT WORKS I GUESS???
         auto tempObj = GameObject::createWithKey(fish->objectId);
         if (pd->isUpsideDown()) {
-            if (fish->canFlip()) tempObj->setFlipY(true);
+            if (fish->canFlip()) {
+                tempObj->setFlipY(true);
+            }
             tempObj->setRotation(-fish->rotation);
-        } else
+        } else {
             tempObj->setRotation(fish->rotation);
+        }
 
         auto tempObjRect = getObjectRect(tempObj);
-        if (fish->alignObject & PoolAlign::T)
+        if (fish->alignObject & PoolAlign::T) {
             pos.y -= tempObjRect.getMaxY() * pd->getSign();
-        else if (fish->alignObject & PoolAlign::B)
+        } else if (fish->alignObject & PoolAlign::B) {
             pos.y -= tempObjRect.getMinY() * pd->getSign();
-        if (fish->alignObject & PoolAlign::L)
+        }
+        if (fish->alignObject & PoolAlign::L) {
             pos.x -= tempObjRect.getMinX();
-        else if (fish->alignObject & PoolAlign::R)
+        } else if (fish->alignObject & PoolAlign::R) {
             pos.x -= tempObjRect.getMaxX();
-        if (useLastY) pos.y = m_lastPlacedFishPos.y;
+        }
+        if (useLastY) {
+            pos.y = m_lastPlacedFishPos.y;
+        }
 
         // check if ok to place the object at the new position
-        if (isOutOfBounds(pos.y, tempObjRect.size.height, pd))
+        if (isOutOfBounds(pos.y, tempObjRect.size.height, pd)) {
             shouldPlace = false;
-        else if (dedup && getObjectNearPoint(pos, 24.f, fish->objectId) != nullptr)
+        } else if (dedup && getObjectNearPoint(pos, 24.f, fish->objectId) != nullptr) {
             shouldPlace = false;
+        }
 
         // check if the object interferes with the last couple frames
         if (shouldPlace && !(fish->tags & PoolTag::RING)) {
@@ -741,7 +748,9 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
         if (shouldPlace) {
             primaryObj = createObject(fish->objectId, pos);
             if (pd->isUpsideDown()) {
-                if (fish->canFlip()) primaryObj->setFlipY(true);
+                if (fish->canFlip()) {
+                    primaryObj->setFlipY(true);
+                }
                 primaryObj->setRotation(-fish->rotation);
             } else {
                 primaryObj->setRotation(fish->rotation);
@@ -975,23 +984,34 @@ void LayoutGeneratorLayer::placeSpikeInBounds(CCPoint pos, const PlayerTrailData
 }
 
 void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint bottomPos, CCPoint topPos, PlayerData* pd) {
-    placeSlopeInBounds(bottomPos, pd, false);
-    placeSlopeInBounds(topPos, pd, true);
-}
-
-void LayoutGeneratorLayer::placeSlopeInBounds(CCPoint pos, PlayerData* pd, bool isTop) {
     const bool isMini = pd->state & PoolState::SIZE_MINI;
     const bool isGoingUp = pd->velUnscaled.y > 0;
-    // TODO: bugged when isTop && isGoingUp
-    // if (!(isTop && isGoingUp)) return;
-    pos.x += 15.f * (isGoingUp == isTop ? 1 : -1);
-    pos.y += (isMini ? 30.f : 15.f) * (isTop ? 1 : -1);
-    if (!isOutOfBounds(pos.y, isMini ? 60.f : 30.f, pd)) {
-        if (auto spike = createObject(isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE, pos)) {
-            spike->setFlipX(isGoingUp && !isTop);
-            spike->setFlipY(isGoingUp && isTop);
-            spike->setRotation(!isGoingUp && !isTop ? 90.f : -90.f);
+
+    for (int i = 0; i < 2; i++) {
+        const bool isTop = i == 1;
+        CCPoint pos = isTop ? topPos : bottomPos;
+        // TODO: bugged when isTop && isGoingUp
+        // if (!(isTop && isGoingUp)) continue;
+
+        pos.x += 15.f * (isGoingUp == isTop ? 1 : -1);
+        pos.y += (isMini ? 30.f : 15.f) * (isTop ? 1 : -1);
+        if (isOutOfBounds(pos.y, isMini ? 60.f : 30.f, pd)) continue;
+
+        const int objectId = isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE;
+        const bool flipX = isGoingUp && !isTop;
+        const bool flipY = isGoingUp && isTop;
+        const float rot = !isGoingUp && !isTop ? 90.f : -90.f;
+        if (getObjectOnSlope(objectId, pos, flipX, flipY, rot, isMini ? 2.f : 1.f,
+                             isMini ? 68.f : 35.f) != nullptr) {
+            continue;
         }
+
+        auto spike = createObject(objectId, pos);
+        if (spike == nullptr) continue;
+
+        spike->setFlipX(flipX);
+        spike->setFlipY(flipY);
+        spike->setRotation(rot);
     }
 }
 
@@ -1062,44 +1082,62 @@ bool LayoutGeneratorLayer::isOutOfBounds(float y, float height, const PlayerTrai
 
 GameObject* LayoutGeneratorLayer::getObjectNearPoint(CCPoint point, float radius, int objectId) {
     auto editor = LevelEditorLayer::get();
-    auto length = editor->m_objects->count();
+    unsigned int length = editor->m_objects->count();
 
     // only iterate over the most recent objects for efficiency
-    for (int i = length - 1; i > std::max(0, (int)length - 100); i--) {
+    for (int i = length - 1; i > std::max(0u, length - 100); i--) {
         GameObject* obj = static_cast<GameObject*>(editor->m_objects->objectAtIndex(i));
-        if (obj == nullptr) {
-            continue;
-        }
-        if (objectId >= 0 && obj->m_objectID != objectId) {
-            continue;
-        }
+        if (obj == nullptr) continue;
+        if (objectId >= 0 && obj->m_objectID != objectId) continue;
+
         auto pos = obj->getPosition();
         if (pow(pos.x - point.x, 2) + pow(pos.y - point.y, 2) <= pow(radius, 2)) {
             return obj;
         }
     }
 
-    // editor->m_sections only works for onscreen objects and seems to contain garbage data
-    // sometimes
+    // note: editor->m_sections only works for onscreen objects and contains garbage data sometimes
+    return nullptr;
+}
+
+GameObject* LayoutGeneratorLayer::getObjectOnSlope(int objectId, CCPoint pos, bool flipX,
+                                                   bool flipY, float rot, float slope,
+                                                   float maxDistance) {
+    auto editor = LevelEditorLayer::get();
+    unsigned int length = editor->m_objects->count();
+
+    // TODO: this stops working after a few seconds, even when removing the 100 object cap
+    for (int i = length - 1; i > std::max(0u, length - 100); i--) {
+        GameObject* obj = static_cast<GameObject*>(editor->m_objects->objectAtIndex(i));
+        if (obj == nullptr || obj->m_objectID != objectId || obj->isFlipX() != flipX ||
+            obj->isFlipY() != flipY || obj->getRotation() != rot) {
+            continue;
+        }
+
+        auto otherPos = obj->getPosition();
+        if (pos.x == otherPos.x) continue;
+        float m = abs((pos.y - otherPos.y) / (pos.x - otherPos.x));
+        if (m != slope) continue;
+        if (pow(pos.x - otherPos.x, 2) + pow(pos.y - otherPos.y, 2) > pow(maxDistance, 2)) continue;
+
+        return obj;
+    }
 
     return nullptr;
 }
 
 // https://github.com/TheSillyDoggo/GeodeMenu/blob/c2452e1242d063be21188afc81c0cd2c7c47224c/src/Hacks/Level/Hitboxes/HitboxNode.cpp#L140
 CCRect LayoutGeneratorLayer::getObjectRect(GameObject* obj) {
-    if (obj->m_isObjectRectDirty) {
-        auto save1 = obj->m_isObjectRectDirty;
-        auto save2 = obj->m_boxOffsetCalculated;
-
-        auto rect = obj->getObjectRect();
-
-        obj->m_isObjectRectDirty = save1;
-        obj->m_boxOffsetCalculated = save2;
-
-        return rect;
-    } else {
+    if (!obj->m_isObjectRectDirty) {
         return obj->m_objectRect;
     }
+
+    auto save1 = obj->m_isObjectRectDirty;
+    auto save2 = obj->m_boxOffsetCalculated;
+    auto rect = obj->getObjectRect();
+    obj->m_isObjectRectDirty = save1;
+    obj->m_boxOffsetCalculated = save2;
+    return rect;
 }
 
 bool LayoutGeneratorLayer::getIsBuilding() { return m_isBuilding; }

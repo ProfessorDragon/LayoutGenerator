@@ -106,8 +106,6 @@ class LayoutGeneratorLayer : public CCLayer {
 
     void placeSlopeBoundary(CCPoint bottomPos, CCPoint topPos, PlayerData* pd);
 
-    void placeSlopeInBounds(CCPoint pos, PlayerData* pd, bool isTop);
-
     bool doesRectInterfereWithTrail(CCRect rect, float playerX, bool isBlock, bool isMini);
 
     void fillSpiderTrail(CCPoint pos);
@@ -120,6 +118,9 @@ class LayoutGeneratorLayer : public CCLayer {
     bool isOutOfBounds(float y, float height, const PlayerTrailData& trail);
 
     GameObject* getObjectNearPoint(CCPoint point, float radius, int objectId = -1);
+
+    GameObject* getObjectOnSlope(int objectId, CCPoint pos, bool flipX, bool flipY, float rot,
+                                 float slope, float maxDistance);
 
     CCRect getObjectRect(GameObject* obj);
 
