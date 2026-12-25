@@ -22,8 +22,8 @@ class $modify(EditorUI) {
             buildSprite, getBuilder(), menu_selector(LayoutGeneratorLayer::onBuildButton));
         buildButton->setID("build-button"_spr);
 
-        // @geode-ignore(unknown-resource)
         auto settingsSprite = CircleButtonSprite::createWithSpriteFrameName(
+            // @geode-ignore(unknown-resource)
             "geode.loader/settings.png", 1.f, CircleBaseColor::DarkAqua);
         settingsSprite->setScale(0.83f);
         auto settingsButton = CCMenuItemSpriteExtra::create(

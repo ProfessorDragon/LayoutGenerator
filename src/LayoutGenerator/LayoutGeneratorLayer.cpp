@@ -51,6 +51,7 @@ void LayoutGeneratorLayer::reset() {
     m_lastPlacedFishPos = CCPoint{};
     m_lastPlacedJumpIndicator = nullptr;
     m_lastPlayerGamemode = PoolState::GAMEMODE_CUBE;
+    m_lastSlopeBoundaryYv = 0.f;
     m_lastSpikeBottomPos = CCPoint{};
     m_lastSpikeTopPos = CCPoint{};
     m_placeAgainTimer = -1;
@@ -115,12 +116,14 @@ void LayoutGeneratorLayer::update(float dt) {
         m_playerTrail.push_back(trail);
 
         // debug trail
-        if (mod->getSettingValue<bool>("debug-trail"))
+        if (mod->getSettingValue<bool>("debug-trail")) {
             placeDebugTrailClicking(trail.pos, trail.isClicking);
+        }
 
         // jump indicators v3
-        if (mod->getSettingValue<bool>("jump-indicators") && trail.makeJumpIndicator)
+        if (mod->getSettingValue<bool>("jump-indicators") && trail.makeJumpIndicator) {
             placeJumpIndicator(trail.pos, trail.state);
+        }
     }
     pd->player->m_fields->m_queuedTrail.clear();
 
@@ -337,113 +340,158 @@ void LayoutGeneratorLayer::update(float dt) {
 
     m_playerTrail.back().fish = fish;
 
-    // spikes v2
+    // spikes v3
     if (mod->getSettingValue<bool>("spike-boundary-enabled")) {
         const float spikeMargin = mod->getSettingValue<float>("spike-margin");
         const CCSize playerSize = pd->getRectSize();
 
-        // slightly larger than a spike hitbox, because just grazing the side of a spike kills you
-        // also make it a bit wider according to the spikeMargin
-        const CCSize spikeSize{8.f + spikeMargin / 2.f, 14.f};
-
-        // 30 units is the largest width that the player hitbox can ever be
-        const float spikeScanRight = pd->pos.x - (30.f - playerSize.width) / 2.f;
-
-        // place the right of the spike on the left of the player
-        const float spikeX = spikeScanRight - (playerSize.width + spikeSize.width) / 2.f;
-
-        // scan until the right of the player is past the left of the spike
-        const float spikeScanLeft = spikeX - (playerSize.width + spikeSize.width) / 2.f;
-
-        bool spikeBottom = false;
-        bool spikeTop = false;
-        float yMin = FLT_MAX;
-        float yMax = -FLT_MAX;
-        PlayerTrailData leftTrail{};
-        PlayerTrailData midTrail{};
-        bool closeTheSpiderGap = false;
-        float midMaxShrink = 0.0;
-        for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
-            auto trail = *it;
-
-            if (trail.pos.x > spikeScanRight) {
-                continue;
-            }
-
-            // scan range for gravity changes
-            if (trail.pos.x < pd->pos.x - pd->velUnscaled.x * 30.f) {
-                break;
-            }
-
-            if (
-                // airborne or flying or ball/spider
-                trail.state & (PoolState::AIRBORNE | PoolState::HAS_BOUNDS) ||
-                // black ring
-                (trail.isUpsideDown() && trail.velUnscaled.y >= 15.f) ||
-                // spider
-                (trail.fish && trail.fish->tags & PoolTag::SPIDER)) {
-                spikeBottom = true;
-            }
-            if (
-                // airborne or flying or ball/spider
-                trail.state & (PoolState::AIRBORNE | PoolState::HAS_BOUNDS) ||
-                // black ring
-                (!trail.isUpsideDown() && trail.velUnscaled.y <= -15.f) ||
-                // spider
-                (trail.fish && trail.fish->tags & PoolTag::SPIDER)) {
-                spikeTop = true;
-            }
-
-            // check for spider elements that would let the player slip through the gaps
-            if (trail.pos.x > pd->pos.x - 96.f && trail.pos.x < spikeX) {
-                if (trail.state & PoolState::GAMEMODE_SPIDER) {
-                    closeTheSpiderGap = true;
-                } else if (trail.fish && trail.fish->tags & PoolTag::SPIDER) {
-                    closeTheSpiderGap = true;
+        // wave (slopes)
+        if (pd->state & PoolState::GAMEMODE_WAVE) {
+            float fillYv = FLT_MAX;
+            PlayerTrailData leftTrail{};
+            PlayerTrailData rightTrail{};
+            for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
+                auto trail = *it;
+                if (fillYv == FLT_MAX) {
+                    if (trail.velUnscaled.y == pd->velUnscaled.y) continue;
+                    rightTrail = trail;
+                    fillYv = trail.velUnscaled.y;
                 }
+                leftTrail = trail;
+                if (trail.velUnscaled.y != fillYv) break;
             }
 
-            // scan range for spike positioning
-            if (trail.pos.x < spikeScanLeft) {
-                continue;
+            const bool isMini = rightTrail.state & PoolState::SIZE_MINI;
+            const CCPoint marginPt{0.f, spikeMargin + rightTrail.rectSize.height / 2.f};
+            log::debug("{} -> {} @ {}", leftTrail.pos.y, rightTrail.pos.y, fillYv);
+
+            // dedup boundary creation
+            if (m_lastSlopeBoundaryYv == fillYv) {
+                fillYv = FLT_MAX;
+            } else {
+                m_lastSlopeBoundaryYv = fillYv;
             }
 
-            // shrink the bounds a bit more in certain gamemodes where it's too easy
-            float shrink = 0.f;
-            if (trail.state & PoolState::GAMEMODE_SHIP) {
-                shrink = 10.f;
-            } else if (trail.state & PoolState::GAMEMODE_WAVE &&
-                       trail.state & (PoolState::SIZE_NORMAL | PoolState::SIZE_BIG)) {
-                shrink = 10.f;
-            } else if (trail.state & PoolState::GAMEMODE_UFO &&
-                       trail.state & PoolState::SIZE_MINI) {
-                shrink = 10.f;
+            // flat (on ground)
+            if (fillYv == 0) {
+                placeSlopeBoundary(leftTrail.pos + marginPt,
+                                   CCPoint{rightTrail.pos.x, leftTrail.pos.y} + marginPt, pd,
+                                   fillYv, isMini, true);
+                placeSlopeBoundary(leftTrail.pos - marginPt,
+                                   CCPoint{rightTrail.pos.x, leftTrail.pos.y} - marginPt, pd,
+                                   fillYv, isMini, false);
             }
 
-            float evilSpikeMargin = (trail.rectSize.height + spikeSize.height) / 2.f;
-            float shrunkSpikeMargin = evilSpikeMargin + std::max(spikeMargin - shrink, 0.f);
-            leftTrail = trail;
-            if (trail.pos.x > spikeX) {
-                midTrail = trail;
-                midMaxShrink = shrunkSpikeMargin - evilSpikeMargin;
+            // going down
+            else if (fillYv < 0) {
+                placeSlopeBoundary(rightTrail.pos + marginPt, leftTrail.pos + marginPt, pd, fillYv,
+                                   isMini, true);
+                placeSlopeBoundary(leftTrail.pos - marginPt, rightTrail.pos - marginPt, pd, fillYv,
+                                   isMini, false);
             }
 
-            yMin = std::min(yMin, trail.pos.y - shrunkSpikeMargin);
-            yMax = std::max(yMax, trail.pos.y + shrunkSpikeMargin);
+            // going up
+            else if (fillYv != FLT_MAX) {
+                placeSlopeBoundary(leftTrail.pos + marginPt, rightTrail.pos + marginPt, pd, fillYv,
+                                   isMini, true);
+                placeSlopeBoundary(rightTrail.pos - marginPt, leftTrail.pos - marginPt, pd, fillYv,
+                                   isMini, false);
+            }
         }
 
-        if (yMin < FLT_MAX) {
-            // wave (slopes)
-            if ((leftTrail.state & PoolState::GAMEMODE_WAVE) &&
-                (pd->state & PoolState::GAMEMODE_WAVE)) {
-                placeSlopeBoundary(
-                    CCPoint{pd->pos.x, pd->pos.y - spikeMargin - pd->getRectSize().height / 2.f},
-                    CCPoint{pd->pos.x, pd->pos.y + spikeMargin + pd->getRectSize().height / 2.f},
-                    pd);
+        // not wave (spikes)
+        else {
+            // slightly larger than a spike hitbox, because just grazing the side of a spike kills
+            // you also make it a bit wider according to the spikeMargin
+            const CCSize spikeSize{8.f + spikeMargin / 2.f, 14.f};
+
+            // 30 units is the largest width that the player hitbox can ever be
+            const float spikeScanRight = pd->pos.x - (30.f - playerSize.width) / 2.f;
+
+            // place the right of the spike on the left of the player
+            const float spikeX = spikeScanRight - (playerSize.width + spikeSize.width) / 2.f;
+
+            // scan until the right of the player is past the left of the spike
+            const float spikeScanLeft = spikeX - (playerSize.width + spikeSize.width) / 2.f;
+
+            bool spikeBottom = false;
+            bool spikeTop = false;
+            float yMin = FLT_MAX;
+            float yMax = -FLT_MAX;
+            PlayerTrailData leftTrail{};
+            PlayerTrailData midTrail{};
+            bool closeTheSpiderGap = false;
+            float midMaxShrink = 0.0;
+            for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
+                auto trail = *it;
+
+                if (trail.pos.x > spikeScanRight) {
+                    continue;
+                }
+
+                // scan range for gravity changes
+                if (trail.pos.x < pd->pos.x - pd->velUnscaled.x * 30.f) {
+                    break;
+                }
+
+                if (
+                    // airborne or flying or ball/spider
+                    trail.state & (PoolState::AIRBORNE | PoolState::HAS_BOUNDS) ||
+                    // black ring
+                    (trail.isUpsideDown() && trail.velUnscaled.y >= 15.f) ||
+                    // spider
+                    (trail.fish && trail.fish->tags & PoolTag::SPIDER)) {
+                    spikeBottom = true;
+                }
+                if (
+                    // airborne or flying or ball/spider
+                    trail.state & (PoolState::AIRBORNE | PoolState::HAS_BOUNDS) ||
+                    // black ring
+                    (!trail.isUpsideDown() && trail.velUnscaled.y <= -15.f) ||
+                    // spider
+                    (trail.fish && trail.fish->tags & PoolTag::SPIDER)) {
+                    spikeTop = true;
+                }
+
+                // check for spider elements that would let the player slip through the gaps
+                if (trail.pos.x > pd->pos.x - 96.f && trail.pos.x < spikeX) {
+                    if (trail.state & PoolState::GAMEMODE_SPIDER) {
+                        closeTheSpiderGap = true;
+                    } else if (trail.fish && trail.fish->tags & PoolTag::SPIDER) {
+                        closeTheSpiderGap = true;
+                    }
+                }
+
+                // scan range for spike positioning
+                if (trail.pos.x < spikeScanLeft) {
+                    continue;
+                }
+
+                // shrink the bounds a bit more in certain gamemodes where it's too easy
+                float shrink = 0.f;
+                if (trail.state & PoolState::GAMEMODE_SHIP) {
+                    shrink = 10.f;
+                } else if (trail.state & PoolState::GAMEMODE_WAVE &&
+                           trail.state & (PoolState::SIZE_NORMAL | PoolState::SIZE_BIG)) {
+                    shrink = 10.f;
+                } else if (trail.state & PoolState::GAMEMODE_UFO &&
+                           trail.state & PoolState::SIZE_MINI) {
+                    shrink = 10.f;
+                }
+
+                float evilSpikeMargin = (trail.rectSize.height + spikeSize.height) / 2.f;
+                float shrunkSpikeMargin = evilSpikeMargin + std::max(spikeMargin - shrink, 0.f);
+                leftTrail = trail;
+                if (trail.pos.x > spikeX) {
+                    midTrail = trail;
+                    midMaxShrink = shrunkSpikeMargin - evilSpikeMargin;
+                }
+
+                yMin = std::min(yMin, trail.pos.y - shrunkSpikeMargin);
+                yMax = std::max(yMax, trail.pos.y + shrunkSpikeMargin);
             }
 
-            // not wave (spikes)
-            else {
+            if (yMin < FLT_MAX) {
                 float jumpShrink =
                     std::min(midMaxShrink, midTrail.state & PoolState::SIZE_MINI ? 30.f : 15.f);
                 if (leftTrail.pos.y < midTrail.pos.y - 1.f && pd->pos.y < midTrail.pos.y - 1.f &&
@@ -983,35 +1031,56 @@ void LayoutGeneratorLayer::placeSpikeInBounds(CCPoint pos, const PlayerTrailData
     }
 }
 
-void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint bottomPos, CCPoint topPos, PlayerData* pd) {
-    const bool isMini = pd->state & PoolState::SIZE_MINI;
-    const bool isGoingUp = pd->velUnscaled.y > 0;
+void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, PlayerData* pd,
+                                              float fillYv, bool isMini, bool isTop) {
+    const bool isFlat = fillYv == 0.f;
+    CCSize step{
+        startPos.x < endPos.x ? 30.f : -30.f,
+        startPos.y == endPos.y ? 0.f : (startPos.y < endPos.y ? 30.f : -30.f) * (isMini ? 2 : 1),
+    };
+    CCPoint pos{
+        startPos.x - step.width / 2.f,
+        startPos.y - step.height / 2.f + (isFlat ? isTop ? 15.f : -15.f : 0.f),
+    };
 
-    for (int i = 0; i < 2; i++) {
-        const bool isTop = i == 1;
-        CCPoint pos = isTop ? topPos : bottomPos;
-        // TODO: bugged when isTop && isGoingUp
-        // if (!(isTop && isGoingUp)) continue;
-
-        pos.x += 15.f * (isGoingUp == isTop ? 1 : -1);
-        pos.y += (isMini ? 30.f : 15.f) * (isTop ? 1 : -1);
-        if (isOutOfBounds(pos.y, isMini ? 60.f : 30.f, pd)) continue;
-
-        const int objectId = isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE;
-        const bool flipX = isGoingUp && !isTop;
-        const bool flipY = isGoingUp && isTop;
-        const float rot = !isGoingUp && !isTop ? 90.f : -90.f;
-        if (getObjectOnSlope(objectId, pos, flipX, flipY, rot, isMini ? 2.f : 1.f,
-                             isMini ? 68.f : 35.f) != nullptr) {
-            continue;
+    while (true) {
+        const bool isNotLast = (pos.x + step.width * 1.5) * step.width <= endPos.x * step.width;
+        const bool isSquished = !isNotLast && abs(startPos.x - endPos.x) < 30.f;
+        if (isNotLast) {
+            pos.x += step.width;
+            pos.y += step.height;
+        } else if (!isSquished) {
+            pos = CCPoint{
+                endPos.x - step.width / 2.f,
+                endPos.y - step.height / 2.f + (isFlat ? isTop ? 15.f : -15.f : 0.f),
+            };
+        } else if (!isFlat) {
+            pos = CCPoint{
+                startPos.x + step.width / 2.f,
+                startPos.y + step.height / 2.f,
+            };
+        } else {
+            // todo
+            break;
         }
 
-        auto spike = createObject(objectId, pos);
-        if (spike == nullptr) continue;
+        if (!isOutOfBounds(pos.y, isFlat ? 30.f : abs(step.height), pd)) {
+            if (isFlat && !isSquished) {
+                if (auto block = createObject(ObjectId::BLOCK, pos)) {
+                    block->setFlipY(isTop);
+                }
+            } else {
+                if (auto spike =
+                        createObject(isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE, pos)) {
+                    const bool isGoingUp = fillYv > 0.f;
+                    spike->setFlipX(isGoingUp && !isTop);
+                    spike->setFlipY(isGoingUp && isTop);
+                    spike->setRotation(!isGoingUp && !isTop ? 90.f : -90.f);
+                }
+            }
+        }
 
-        spike->setFlipX(flipX);
-        spike->setFlipY(flipY);
-        spike->setRotation(rot);
+        if (!isNotLast) break;
     }
 }
 
@@ -1097,32 +1166,6 @@ GameObject* LayoutGeneratorLayer::getObjectNearPoint(CCPoint point, float radius
     }
 
     // note: editor->m_sections only works for onscreen objects and contains garbage data sometimes
-    return nullptr;
-}
-
-GameObject* LayoutGeneratorLayer::getObjectOnSlope(int objectId, CCPoint pos, bool flipX,
-                                                   bool flipY, float rot, float slope,
-                                                   float maxDistance) {
-    auto editor = LevelEditorLayer::get();
-    unsigned int length = editor->m_objects->count();
-
-    // TODO: this stops working after a few seconds, even when removing the 100 object cap
-    for (int i = length - 1; i > std::max(0u, length - 100); i--) {
-        GameObject* obj = static_cast<GameObject*>(editor->m_objects->objectAtIndex(i));
-        if (obj == nullptr || obj->m_objectID != objectId || obj->isFlipX() != flipX ||
-            obj->isFlipY() != flipY || obj->getRotation() != rot) {
-            continue;
-        }
-
-        auto otherPos = obj->getPosition();
-        if (pos.x == otherPos.x) continue;
-        float m = abs((pos.y - otherPos.y) / (pos.x - otherPos.x));
-        if (m != slope) continue;
-        if (pow(pos.x - otherPos.x, 2) + pow(pos.y - otherPos.y, 2) > pow(maxDistance, 2)) continue;
-
-        return obj;
-    }
-
     return nullptr;
 }
 
