@@ -1044,41 +1044,47 @@ void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, 
     };
 
     while (true) {
-        const bool isNotLast = (pos.x + step.width * 1.5) * step.width <= endPos.x * step.width;
+        const bool isLast = (pos.x + step.width * 1.5) * step.width > endPos.x * step.width;
         const bool isSquished = abs(startPos.x - endPos.x) < 30.f;
-        if (isNotLast) {
+        if (!isLast) {
             pos.x += step.width;
             pos.y += step.height;
-        } else if (!isSquished) {
-            pos = CCPoint{
-                endPos.x - step.width / 2.f,
-                endPos.y - step.height / 2.f + (isFlat ? isTop ? 15.f : -15.f : 0.f),
-            };
-        } else if (!isFlat) {
-            pos = CCPoint{
-                startPos.x + step.width / 2.f,
-                startPos.y + step.height / 2.f,
-            };
         } else {
-            pos = CCPoint{
-                endPos.x - step.width / 2.f,
-                endPos.y + (isTop ? 15.f : -15.f) * (isMini ? 2 : 1),
-            };
-            placeSlopeInBounds(pos, pd, !isTop, isTop, isMini);
-            break;
+            if (!isSquished) {
+                pos = CCPoint{
+                    endPos.x - step.width / 2.f,
+                    endPos.y - step.height / 2.f,
+                };
+            } else if (!isFlat) {
+                pos = CCPoint{
+                    startPos.x + step.width / 2.f,
+                    startPos.y + step.height / 2.f,
+                };
+            } else {
+                pos = CCPoint{
+                    (startPos.x + endPos.x) / 2.f,
+                    (startPos.y + endPos.y) / 2.f,
+                };
+            }
+            if (isFlat) {
+                pos.y += isTop ? 15.f : -15.f;
+            }
         }
 
         if (isFlat) {
             if (!isOutOfBounds(pos.y, 30.f, pd)) {
                 if (auto block = createObject(ObjectId::BLOCK, pos)) {
                     block->setFlipY(isTop);
+                    if (isLast && isSquished) {
+                        block->setScaleX(abs(startPos.x - endPos.x) / 30.f);
+                    }
                 }
             }
         } else {
             placeSlopeInBounds(pos, pd, fillYv > 0.f, isTop, isMini);
         }
 
-        if (!isNotLast) break;
+        if (isLast) break;
     }
 }
 
