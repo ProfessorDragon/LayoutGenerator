@@ -1045,7 +1045,7 @@ void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, 
 
     while (true) {
         const bool isNotLast = (pos.x + step.width * 1.5) * step.width <= endPos.x * step.width;
-        const bool isSquished = !isNotLast && abs(startPos.x - endPos.x) < 30.f;
+        const bool isSquished = abs(startPos.x - endPos.x) < 30.f;
         if (isNotLast) {
             pos.x += step.width;
             pos.y += step.height;
@@ -1060,27 +1060,36 @@ void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, 
                 startPos.y + step.height / 2.f,
             };
         } else {
-            // todo
+            pos = CCPoint{
+                endPos.x - step.width / 2.f,
+                endPos.y + (isTop ? 15.f : -15.f) * (isMini ? 2 : 1),
+            };
+            placeSlopeInBounds(pos, pd, !isTop, isTop, isMini);
             break;
         }
 
-        if (!isOutOfBounds(pos.y, isFlat ? 30.f : abs(step.height), pd)) {
-            if (isFlat && !isSquished) {
+        if (isFlat) {
+            if (!isOutOfBounds(pos.y, 30.f, pd)) {
                 if (auto block = createObject(ObjectId::BLOCK, pos)) {
                     block->setFlipY(isTop);
                 }
-            } else {
-                if (auto spike =
-                        createObject(isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE, pos)) {
-                    const bool isGoingUp = fillYv > 0.f;
-                    spike->setFlipX(isGoingUp && !isTop);
-                    spike->setFlipY(isGoingUp && isTop);
-                    spike->setRotation(!isGoingUp && !isTop ? 90.f : -90.f);
-                }
             }
+        } else {
+            placeSlopeInBounds(pos, pd, fillYv > 0.f, isTop, isMini);
         }
 
         if (!isNotLast) break;
+    }
+}
+
+void LayoutGeneratorLayer::placeSlopeInBounds(CCPoint pos, PlayerData* pd, bool isGoingUp,
+                                              bool isTop, bool isMini) {
+    if (!isOutOfBounds(pos.y, isMini ? 60.f : 30.f, pd)) {
+        if (auto slope = createObject(isMini ? ObjectId::SLOPE_GENTLE : ObjectId::SLOPE, pos)) {
+            slope->setFlipX(isGoingUp && !isTop);
+            slope->setFlipY(isGoingUp && isTop);
+            slope->setRotation(!isGoingUp && !isTop ? 90.f : -90.f);
+        }
     }
 }
 

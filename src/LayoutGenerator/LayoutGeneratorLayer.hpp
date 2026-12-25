@@ -109,6 +109,8 @@ class LayoutGeneratorLayer : public CCLayer {
     void placeSlopeBoundary(CCPoint startPos, CCPoint endPos, PlayerData* pd, float fillYv,
                             bool isMini, bool isTop);
 
+    void placeSlopeInBounds(CCPoint pos, PlayerData* pd, bool isGoingUp, bool isTop, bool isMini);
+
     bool doesRectInterfereWithTrail(CCRect rect, float playerX, bool isBlock, bool isMini);
 
     void fillSpiderTrail(CCPoint pos);
