@@ -353,6 +353,11 @@ void LayoutGeneratorLayer::update(float dt) {
             // 10 units is the largest width that the wave hitbox can ever be
             const float spikeScanRight = pd->pos.x - 5.f;
 
+            // trigger boundaries when any of these flags are changed (direction and size)
+            const int includeStates = PoolState::RISING | PoolState::FALLING |
+                                      PoolState::SIZE_NORMAL | PoolState::SIZE_MINI |
+                                      PoolState::SIZE_BIG;
+
             PlayerTrailData farLeftTrail{CCPoint{FLT_MAX, FLT_MAX}};
             PlayerTrailData leftTrail{CCPoint{FLT_MAX, FLT_MAX}};
             PlayerTrailData rightTrail{CCPoint{FLT_MAX, FLT_MAX}};
@@ -363,10 +368,12 @@ void LayoutGeneratorLayer::update(float dt) {
                 if (rightTrail.pos.x == FLT_MAX) {
                     rightTrail = trail;
                 }
-                if (trail.state != rightTrail.state && leftTrail.pos.x == FLT_MAX) {
+                if ((trail.state & includeStates) != (rightTrail.state & includeStates) &&
+                    leftTrail.pos.x == FLT_MAX) {
                     leftTrail = trail;
                 }
-                if (trail.state != leftTrail.state && leftTrail.pos.x != FLT_MAX) {
+                if ((trail.state & includeStates) != (leftTrail.state & includeStates) &&
+                    leftTrail.pos.x != FLT_MAX) {
                     farLeftTrail = trail;
                     break;
                 }
@@ -382,7 +389,8 @@ void LayoutGeneratorLayer::update(float dt) {
             bool isMini = leftTrail.state & PoolState::SIZE_MINI;
 
             // safeguard
-            if (leftTrail.pos.x == FLT_MAX || (leftSquished && farLeftTrail.pos.x == FLT_MAX))
+            if (leftTrail.pos.x == FLT_MAX || (leftSquished && farLeftTrail.pos.x == FLT_MAX) ||
+                !(leftTrail.state & PoolState::GAMEMODE_WAVE))
                 ;
 
             // flat
@@ -449,7 +457,7 @@ void LayoutGeneratorLayer::update(float dt) {
             isMini = rightTrail.state & PoolState::SIZE_MINI;
 
             // safeguard
-            if (rightTrail.pos.x == FLT_MAX)
+            if (rightTrail.pos.x == FLT_MAX || !(rightTrail.state & PoolState::GAMEMODE_WAVE))
                 ;
 
             // squished, skip entirely
