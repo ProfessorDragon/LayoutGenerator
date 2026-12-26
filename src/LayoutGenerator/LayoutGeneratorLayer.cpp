@@ -51,7 +51,7 @@ void LayoutGeneratorLayer::reset() {
     m_lastPlacedFishPos = CCPoint{};
     m_lastPlacedJumpIndicator = nullptr;
     m_lastPlayerGamemode = PoolState::GAMEMODE_CUBE;
-    m_lastSlopeBoundaryYv = 0.f;
+    m_lastSlopeBoundarySign = 0.f;
     m_lastSpikeBottomPos = CCPoint{};
     m_lastSpikeTopPos = CCPoint{};
     m_placeAgainTimer = -1;
@@ -350,24 +350,24 @@ void LayoutGeneratorLayer::update(float dt) {
             // 10 units is the largest width that the wave hitbox can ever be
             const float spikeScanRight = pd->pos.x - 5.f;
 
-            int endSign = INT_MAX;
-            int fillSign = INT_MAX;
+            int rightSign = INT_MAX;
+            int leftSign = INT_MAX;
             PlayerTrailData leftTrail{};
             PlayerTrailData rightTrail{};
             for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
                 auto trail = *it;
                 if (trail.pos.x > spikeScanRight) continue;
+
                 int sign = sgn(trail.velUnscaled.y);
-                if (endSign == INT_MAX) {
-                    endSign = sign;
-                }
-                if (fillSign == INT_MAX) {
-                    if (sign == endSign) continue;
+                if (rightSign == INT_MAX) {
                     rightTrail = trail;
-                    fillSign = sign;
+                    rightSign = sign;
                 }
-                leftTrail = trail;
-                if (sign != fillSign) break;
+                if (sign != rightSign) {
+                    leftTrail = trail;
+                    leftSign = sign;
+                    break;
+                }
             }
 
             const bool isMini = leftTrail.state & PoolState::SIZE_MINI;
@@ -377,38 +377,56 @@ void LayoutGeneratorLayer::update(float dt) {
             };
 
             // dedup boundary creation
-            if (m_lastSlopeBoundaryYv == fillSign) {
-                fillSign = INT_MAX;
-            } else {
-                log::debug("{} -> {} @ {}", leftTrail.pos.y, rightTrail.pos.y,
-                           rightTrail.velUnscaled.y);
-                m_lastSlopeBoundaryYv = fillSign;
-            }
+            // if (m_lastSlopeBoundarySign == fillSign) {
+            //     fillSign = INT_MAX;
+            // } else {
+            log::debug("{} -> {} @ {}", leftTrail.pos.y, rightTrail.pos.y,
+                       rightTrail.velUnscaled.y);
+            // m_lastSlopeBoundarySign = leftSign;
+            // }
 
-            // flat (on ground)
-            if (fillSign == 0) {
-                placeSlopeBoundary(leftTrail.pos + marginPt,
-                                   CCPoint{rightTrail.pos.x, leftTrail.pos.y} + marginPt, pd,
-                                   fillSign, isMini, true);
-                placeSlopeBoundary(leftTrail.pos - marginPt,
-                                   CCPoint{rightTrail.pos.x, leftTrail.pos.y} - marginPt, pd,
-                                   fillSign, isMini, false);
+            // flat
+            if (leftSign == 0) {
             }
 
             // going down
-            else if (fillSign == -1) {
-                placeSlopeBoundary(rightTrail.pos + marginPt, leftTrail.pos + marginPt, pd,
-                                   fillSign, isMini, true);
-                placeSlopeBoundary(leftTrail.pos - marginPt, rightTrail.pos - marginPt, pd,
-                                   fillSign, isMini, false);
+            else if (leftSign == -1) {
+                placeSlopeInBounds(leftTrail.pos - marginPt + CCPoint{-15.f, 15.f}, pd, false,
+                                   false, isMini);
+                placeSlopeInBounds(leftTrail.pos + marginPt + CCPoint{-15.f, 15.f}, pd, false, true,
+                                   isMini);
             }
 
             // going up
-            else if (fillSign == 1) {
-                placeSlopeBoundary(leftTrail.pos + marginPt, rightTrail.pos + marginPt, pd,
-                                   fillSign, isMini, true);
-                placeSlopeBoundary(rightTrail.pos - marginPt, leftTrail.pos - marginPt, pd,
-                                   fillSign, isMini, false);
+            else if (leftSign == 1) {
+                placeSlopeInBounds(leftTrail.pos - marginPt + CCPoint{-15.f, -15.f}, pd, true,
+                                   false, isMini);
+                placeSlopeInBounds(leftTrail.pos + marginPt + CCPoint{-15.f, -15.f}, pd, true, true,
+                                   isMini);
+            }
+
+            // squished
+            if (rightTrail.pos.x - leftTrail.pos.x < 30.f)
+                ;
+
+            // flat
+            else if (rightSign == 0) {
+            }
+
+            // going down
+            else if (rightSign == -1) {
+                placeSlopeInBounds(rightTrail.pos - marginPt + CCPoint{-15.f, 15.f}, pd, false,
+                                   false, isMini);
+                placeSlopeInBounds(rightTrail.pos + marginPt + CCPoint{-15.f, 15.f}, pd, false,
+                                   true, isMini);
+            }
+
+            // going up
+            else if (rightSign == 1) {
+                placeSlopeInBounds(rightTrail.pos - marginPt + CCPoint{-15.f, -15.f}, pd, true,
+                                   false, isMini);
+                placeSlopeInBounds(rightTrail.pos + marginPt + CCPoint{-15.f, -15.f}, pd, true,
+                                   true, isMini);
             }
         }
 
@@ -736,8 +754,13 @@ const PoolObject* LayoutGeneratorLayer::fishLegally(PlayerData* pd, float dt, in
 
 void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, bool dedup,
                                      bool useLastY) {
+    if (fish == nullptr) {
+        log::error("fish is null");
+        return;
+    }
+
     // this log MIGHT cause crashes
-    // log::info("{} {}", m_fishId, fish->name);
+    log::info("{} {}", m_fishId, fish->name);
 
     auto mod = Mod::get();
     auto editor = LevelEditorLayer::get();
@@ -1036,63 +1059,6 @@ void LayoutGeneratorLayer::placeSpikeInBounds(CCPoint pos, const PlayerTrailData
         if (auto spike = createObject(ObjectId::SPIKE, pos)) {
             spike->setFlipY(flipY);
         }
-    }
-}
-
-void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, PlayerData* pd,
-                                              int fillSign, bool isMini, bool isTop) {
-    const bool isFlat = fillSign == 0;
-    const CCSize step{
-        startPos.x < endPos.x ? 30.f : -30.f,
-        startPos.y == endPos.y ? 0.f : (startPos.y < endPos.y ? 30.f : -30.f) * (isMini ? 2 : 1),
-    };
-    CCPoint pos{
-        startPos.x - step.width / 2.f,
-        startPos.y - step.height / 2.f + (isFlat ? isTop ? 15.f : -15.f : 0.f),
-    };
-
-    while (true) {
-        const bool isLast = (pos.x + step.width * 1.5) * step.width > endPos.x * step.width;
-        const bool isSquished = abs(startPos.x - endPos.x) < 30.f;
-        if (!isLast) {
-            pos.x += step.width;
-            pos.y += step.height;
-        } else {
-            if (!isSquished) {
-                pos = CCPoint{
-                    endPos.x - step.width / 2.f,
-                    endPos.y - step.height / 2.f,
-                };
-            } else if (!isFlat) {
-                pos = CCPoint{
-                    startPos.x + step.width / 2.f,
-                    startPos.y + step.height / 2.f,
-                };
-            } else {
-                pos = CCPoint{
-                    (startPos.x + endPos.x) / 2.f,
-                    (startPos.y + endPos.y) / 2.f,
-                };
-            }
-            if (isFlat) {
-                pos.y += isTop ? 15.f : -15.f;
-            }
-        }
-
-        if (isFlat) {
-            if (!isOutOfBounds(pos.y, 30.f, pd)) {
-                if (auto block = createObject(ObjectId::BLOCK, pos)) {
-                    block->setFlipY(isTop);
-                    if (isLast && isSquished) {
-                        block->updateCustomScaleX(abs(startPos.x - endPos.x) / 30.f);
-                    }
-                }
-            }
-        } else {
-            placeSlopeInBounds(pos, pd, fillSign > 0, isTop, isMini);
-        }
-
-        if (isLast) break;
     }
 }
 
