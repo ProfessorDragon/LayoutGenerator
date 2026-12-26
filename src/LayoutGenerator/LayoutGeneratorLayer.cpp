@@ -269,6 +269,7 @@ void LayoutGeneratorLayer::update(float dt) {
         if (fish) {
             placeFish(pd, fish);
 
+            // frame delay before obeying m_shouldTap
             m_shouldTapTimer = 0;
 
             // adjust tap balance
@@ -292,6 +293,7 @@ void LayoutGeneratorLayer::update(float dt) {
                     m_shouldTap = PoolTap::NO;
                 } else if (pd->gamemode & PoolState::HOLD_FLYING && utils::random::chance(0.5)) {
                     m_shouldTap = pd->isClicking() ? PoolTap::NO : PoolTap::HOLD;
+                    m_shouldTapTimer = 3;
                 }
 
                 // place another object soon, because we can
@@ -606,10 +608,11 @@ void LayoutGeneratorLayer::update(float dt) {
         } else if (m_shouldTap == PoolTap::TOWARDS_CENTER) {
             // aim for middle of bounds
             float mid = (m_boundsFloor + m_boundsCeil) / 2.f;
-            if (pd->state & PoolState::GAMEMODE_SHIP)
+            if (pd->state & PoolState::GAMEMODE_SHIP) {
                 mid -= pd->velScaled.y * 10.f;
-            else if (pd->state & PoolState::GAMEMODE_WAVE)
+            } else if (pd->state & PoolState::GAMEMODE_WAVE) {
                 m_shouldTapTimer = 3;
+            }
 
             bool push = pd->pos.y * pd->getSign() < mid * pd->getSign();
 
@@ -834,6 +837,7 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
             tempObj->setRotation(fish->rotation);
         }
 
+        // align edges with PoolAlign
         auto tempObjRect = getObjectRect(tempObj);
         if (fish->alignObject & PoolAlign::T) {
             pos.y -= tempObjRect.getMaxY() * pd->getSign();
@@ -845,18 +849,26 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
         } else if (fish->alignObject & PoolAlign::R) {
             pos.x -= tempObjRect.getMaxX();
         }
+
+        // y override
         if (useLastY) {
             pos.y = m_lastPlacedFishPos.y;
+        }
+
+        // in wave, move portals vertically in the direction of movement (it looks nicer)
+        if (fish->tags & PoolTag::PORTAL && fish->rotation == 0.f &&
+            pd->state & PoolState::GAMEMODE_WAVE) {
+            pos.y += 15.f * pd->getSign() * (pd->isClicking() ? -1 : 1) *
+                     (pd->velUnscaled.y != 0.f ? -1 : 1) * (fish->tags & PoolTag::GRAVITY ? -1 : 1);
         }
 
         // check if ok to place the object at the new position
         if (isOutOfBounds(pos.y, tempObjRect.size.height, pd)) {
             shouldPlace = false;
-        } else if (dedup) {
-            const float dedupDistance = pd->state & PoolState::GAMEMODE_WAVE ? 18.f : 24.f;
-            if (getObjectNearPoint(pos, dedupDistance, dedupDistance, fish->objectId) != nullptr) {
-                shouldPlace = false;
-            }
+        } else if (dedup &&
+                   getObjectNearPoint(pos, pd->state & PoolState::GAMEMODE_WAVE ? 18.f : 24.f, 24.f,
+                                      fish->objectId) != nullptr) {
+            shouldPlace = false;
         }
 
         // check if the object interferes with the last couple frames
@@ -869,6 +881,7 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
             }
         }
 
+        // place the object
         if (shouldPlace) {
             primaryObj = createObject(fish->objectId, pos);
             if (pd->isUpsideDown()) {
