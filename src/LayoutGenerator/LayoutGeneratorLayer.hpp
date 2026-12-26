@@ -118,7 +118,7 @@ class LayoutGeneratorLayer : public CCLayer {
 
     bool isOutOfBounds(float y, float height, const PlayerTrailData& trail);
 
-    GameObject* getObjectNearPoint(CCPoint point, float radius, int objectId = INT_MAX,
+    GameObject* getObjectNearPoint(CCPoint point, float dx, float dy, int objectId = INT_MAX,
                                    float rot = FLT_MAX, bool flipX = false, bool flipY = false);
 
     CCRect getObjectRect(GameObject* obj);

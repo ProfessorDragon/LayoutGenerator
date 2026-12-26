@@ -378,6 +378,7 @@ void LayoutGeneratorLayer::update(float dt) {
             }
 
             const bool isMini = leftTrail.state & PoolState::SIZE_MINI;
+            const float halfSlopeHeight = isMini ? 30.f : 15.f;
             const float realMargin =
                 spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 10.f : 0.f);
             const bool leftSquished = leftTrail.pos.x - farLeftTrail.pos.x < 30.f;
@@ -409,22 +410,22 @@ void LayoutGeneratorLayer::update(float dt) {
 
             // going down
             else if (leftSign == -1) {
-                placeSlopeInBounds(leftSquished
-                                       ? farLeftTrail.pos + CCPoint{15.f, -15.f - realMargin}
-                                       : leftTrail.pos + CCPoint{-15.f, 15.f - realMargin},
-                                   leftTrail, leftSign, false, isMini, false);
-                placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, 15.f + realMargin}, leftTrail,
-                                   leftSign, true, isMini, false);
+                placeSlopeInBounds(
+                    leftSquished ? farLeftTrail.pos + CCPoint{15.f, -halfSlopeHeight - realMargin}
+                                 : leftTrail.pos + CCPoint{-15.f, halfSlopeHeight - realMargin},
+                    leftTrail, leftSign, false, isMini, false);
+                placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, halfSlopeHeight + realMargin},
+                                   leftTrail, leftSign, true, isMini, false);
             }
 
             // going up
             else if (leftSign == 1) {
-                placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, -15.f - realMargin}, leftTrail,
-                                   leftSign, false, isMini, false);
-                placeSlopeInBounds(leftSquished
-                                       ? farLeftTrail.pos + CCPoint{15.f, 15.f + realMargin}
-                                       : leftTrail.pos + CCPoint{-15.f, -15.f + realMargin},
-                                   leftTrail, leftSign, true, isMini, false);
+                placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, -halfSlopeHeight - realMargin},
+                                   leftTrail, leftSign, false, isMini, false);
+                placeSlopeInBounds(
+                    leftSquished ? farLeftTrail.pos + CCPoint{15.f, halfSlopeHeight + realMargin}
+                                 : leftTrail.pos + CCPoint{-15.f, -halfSlopeHeight + realMargin},
+                    leftTrail, leftSign, true, isMini, false);
             }
 
             // squished, skip entirely
@@ -441,18 +442,18 @@ void LayoutGeneratorLayer::update(float dt) {
 
             // going down
             else if (rightSign == -1) {
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, 15.f - realMargin}, rightTrail,
-                                   rightSign, false, isMini, true);
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, 15.f + realMargin}, rightTrail,
-                                   rightSign, true, isMini, true);
+                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, halfSlopeHeight - realMargin},
+                                   rightTrail, rightSign, false, isMini, true);
+                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, halfSlopeHeight + realMargin},
+                                   rightTrail, rightSign, true, isMini, true);
             }
 
             // going up
             else if (rightSign == 1) {
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -15.f - realMargin}, rightTrail,
-                                   rightSign, false, isMini, true);
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -15.f + realMargin}, rightTrail,
-                                   rightSign, true, isMini, true);
+                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -halfSlopeHeight - realMargin},
+                                   rightTrail, rightSign, false, isMini, true);
+                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -halfSlopeHeight + realMargin},
+                                   rightTrail, rightSign, true, isMini, true);
             }
         }
 
@@ -836,7 +837,7 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
         // check if ok to place the object at the new position
         if (isOutOfBounds(pos.y, tempObjRect.size.height, pd)) {
             shouldPlace = false;
-        } else if (dedup && getObjectNearPoint(pos, 24.f, fish->objectId) != nullptr) {
+        } else if (dedup && getObjectNearPoint(pos, 24.f, 24.f, fish->objectId) != nullptr) {
             shouldPlace = false;
         }
 
@@ -1041,7 +1042,7 @@ void LayoutGeneratorLayer::placeSpikeBoundary(bool bottom, CCPoint bottomPos, bo
     const float verticalFillDist = midTrail.rectSize.height + 11.f;
 
     // bottom
-    if (getObjectNearPoint(bottomPos, dedupDistance, ObjectId::SPIKE) == nullptr) {
+    if (getObjectNearPoint(bottomPos, dedupDistance, dedupDistance, ObjectId::SPIKE) == nullptr) {
         if (bottom) {
             placeSpikeInBounds(bottomPos, midTrail, false);
             if (m_lastSpikeBottomPos.x > 0) {
@@ -1060,7 +1061,7 @@ void LayoutGeneratorLayer::placeSpikeBoundary(bool bottom, CCPoint bottomPos, bo
     }
 
     // top
-    if (getObjectNearPoint(topPos, dedupDistance, ObjectId::SPIKE) == nullptr) {
+    if (getObjectNearPoint(topPos, dedupDistance, dedupDistance, ObjectId::SPIKE) == nullptr) {
         if (top) {
             placeSpikeInBounds(topPos, midTrail, true);
             if (m_lastSpikeTopPos.x > 0) {
@@ -1098,13 +1099,9 @@ void LayoutGeneratorLayer::placeSlopeInBounds(CCPoint pos, const PlayerTrailData
         const bool flipX = isFlat ? false : !isTop;
         const bool flipY = isFlat ? isTop : (sign > 0) == isTop;
         const float rot = isFlat ? 0.f : -90.f;
-        if (getObjectNearPoint(pos,
-                               dedup ? isFlat ? 24.f
-                                       // sqrtf(pow(24.f, 2) + pow(height, 2))
-                                       : isMini ? 64.62f
-                                                : 38.42f
-                                     : 1.f,
-                               objectId, rot, flipX, flipY) == nullptr) {
+        if (getObjectNearPoint(pos, dedup ? 24.f : 1.f,
+                               dedup ? isMini && !isFlat ? 30.f : 60.f : 1.f, objectId, rot, flipX,
+                               flipY) == nullptr) {
             if (auto slope = createObject(objectId, pos)) {
                 slope->setFlipX(flipX);
                 slope->setFlipY(flipY);
@@ -1180,8 +1177,9 @@ bool LayoutGeneratorLayer::isOutOfBounds(float y, float height, const PlayerTrai
                          trail.boundsCeil, trail.boundsFloor);
 }
 
-GameObject* LayoutGeneratorLayer::getObjectNearPoint(CCPoint point, float radius, int objectId,
-                                                     float rot, bool flipX, bool flipY) {
+GameObject* LayoutGeneratorLayer::getObjectNearPoint(CCPoint point, float dx, float dy,
+                                                     int objectId, float rot, bool flipX,
+                                                     bool flipY) {
     auto editor = LevelEditorLayer::get();
     unsigned int length = editor->m_objects->count();
 
@@ -1193,11 +1191,9 @@ GameObject* LayoutGeneratorLayer::getObjectNearPoint(CCPoint point, float radius
         if (rot != FLT_MAX &&
             (obj->getRotation() != rot || obj->isFlipX() != flipX || obj->isFlipY() != flipY))
             continue;
-
-        auto pos = obj->getPosition();
-        if (pow(pos.x - point.x, 2) + pow(pos.y - point.y, 2) <= pow(radius, 2)) {
-            return obj;
-        }
+        if (abs(point.x - obj->getPositionX()) > dx || abs(point.y - obj->getPositionY()) > dy)
+            continue;
+        return obj;
     }
 
     // note: editor->m_sections only works for onscreen objects and contains garbage data sometimes
