@@ -380,9 +380,6 @@ void LayoutGeneratorLayer::update(float dt) {
 
             // left side
             bool isMini = leftTrail.state & PoolState::SIZE_MINI;
-            float halfSlopeHeight = isMini ? 30.f : 15.f;
-            float realMargin =
-                spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
 
             // safeguard
             if (leftTrail.pos.x == FLT_MAX || (leftSquished && farLeftTrail.pos.x == FLT_MAX))
@@ -390,32 +387,38 @@ void LayoutGeneratorLayer::update(float dt) {
 
             // flat
             else if (leftSign == 0) {
+                float realMargin =
+                    spikeMargin + leftTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f) + 15.f;
                 if (leftSquished) {
                     placeSlopeInBounds(
-                        (farLeftTrail.pos + leftTrail.pos) / 2.f + CCPoint{0.f, -15.f - realMargin},
+                        (farLeftTrail.pos + leftTrail.pos) / 2.f + CCPoint{0.f, -realMargin},
                         leftTrail, leftSign, false, isMini, false,
                         (leftTrail.pos.x - farLeftTrail.pos.x) / 30.f);
                     placeSlopeInBounds(
-                        (farLeftTrail.pos + leftTrail.pos) / 2.f + CCPoint{0.f, 15.f + realMargin},
-                        leftTrail, leftSign, false, isMini, false,
+                        (farLeftTrail.pos + leftTrail.pos) / 2.f + CCPoint{0.f, realMargin},
+                        leftTrail, leftSign, true, isMini, false,
                         (leftTrail.pos.x - farLeftTrail.pos.x) / 30.f);
                 } else {
-                    placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, -15.f - realMargin},
-                                       leftTrail, leftSign, false, isMini, false);
-                    placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, 15.f + realMargin}, leftTrail,
+                    placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, -realMargin}, leftTrail,
+                                       leftSign, false, isMini, false);
+                    placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, realMargin}, leftTrail,
                                        leftSign, true, isMini, false);
                 }
             }
 
             // going down
+            // note: this is the only case where the top slope is placed first
             else if (leftSign == -1) {
+                float halfSlopeHeight = isMini ? 30.f : 15.f;
+                float realMargin =
+                    spikeMargin + leftTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
                 placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, halfSlopeHeight + realMargin},
                                    leftTrail, leftSign, true, isMini, false);
                 if (leftSquished) {
                     isMini = farLeftTrail.state & PoolState::SIZE_MINI;
                     halfSlopeHeight = isMini ? 30.f : 15.f;
                     realMargin =
-                        spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
+                        spikeMargin + farLeftTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
                 }
                 placeSlopeInBounds(
                     leftSquished ? farLeftTrail.pos + CCPoint{15.f, -halfSlopeHeight - realMargin}
@@ -425,13 +428,16 @@ void LayoutGeneratorLayer::update(float dt) {
 
             // going up
             else if (leftSign == 1) {
+                float halfSlopeHeight = isMini ? 30.f : 15.f;
+                float realMargin =
+                    spikeMargin + leftTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
                 placeSlopeInBounds(leftTrail.pos + CCPoint{-15.f, -halfSlopeHeight - realMargin},
                                    leftTrail, leftSign, false, isMini, false);
                 if (leftSquished) {
                     isMini = farLeftTrail.state & PoolState::SIZE_MINI;
                     halfSlopeHeight = isMini ? 30.f : 15.f;
                     realMargin =
-                        spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
+                        spikeMargin + farLeftTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
                 }
                 placeSlopeInBounds(
                     leftSquished ? farLeftTrail.pos + CCPoint{15.f, halfSlopeHeight + realMargin}
@@ -441,8 +447,6 @@ void LayoutGeneratorLayer::update(float dt) {
 
             // right side
             isMini = rightTrail.state & PoolState::SIZE_MINI;
-            halfSlopeHeight = isMini ? 30.f : 15.f;
-            realMargin = spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 15.f : 0.f);
 
             // safeguard
             if (rightTrail.pos.x == FLT_MAX)
@@ -452,24 +456,11 @@ void LayoutGeneratorLayer::update(float dt) {
             else if (rightTrail.pos.x - leftTrail.pos.x < 30.f - pd->velScaled.x / 2.f)
                 ;
 
-            // flat
-            else if (rightSign == 0) {
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -15.f - realMargin}, rightTrail,
-                                   rightSign, false, isMini, true);
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, 15.f + realMargin}, rightTrail,
-                                   rightSign, true, isMini, true);
-            }
-
-            // going down
-            else if (rightSign == -1) {
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, halfSlopeHeight - realMargin},
-                                   rightTrail, rightSign, false, isMini, true);
-                placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, halfSlopeHeight + realMargin},
-                                   rightTrail, rightSign, true, isMini, true);
-            }
-
-            // going up
-            else if (rightSign == 1) {
+            // flat, down, or up
+            else {
+                float halfSlopeHeight = (isMini ? 30.f : 15.f) * rightSign;
+                float realMargin = spikeMargin + rightTrail.rectSize.height / 2.f +
+                                   (isMini ? 15.f : 0.f) + (rightSign == 0 ? 15.f : 0.f);
                 placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -halfSlopeHeight - realMargin},
                                    rightTrail, rightSign, false, isMini, true);
                 placeSlopeInBounds(rightTrail.pos + CCPoint{-15.f, -halfSlopeHeight + realMargin},
@@ -552,8 +543,9 @@ void LayoutGeneratorLayer::update(float dt) {
                     shrink = 10.f;
                 }
 
-                float evilSpikeMargin = (trail.rectSize.height + spikeSize.height) / 2.f;
-                float shrunkSpikeMargin = evilSpikeMargin + std::max(spikeMargin - shrink, 0.f);
+                const float evilSpikeMargin = (trail.rectSize.height + spikeSize.height) / 2.f;
+                const float shrunkSpikeMargin =
+                    evilSpikeMargin + std::max(spikeMargin - shrink, 0.f);
                 leftTrail = trail;
                 if (trail.pos.x > spikeX) {
                     midTrail = trail;
@@ -1120,27 +1112,25 @@ void LayoutGeneratorLayer::placeSlopeInBounds(CCPoint pos, const PlayerTrailData
         const bool flipY = isFlat ? isTop : (sign > 0) == isTop;
         const float rot = isFlat ? 0.f : -90.f;
 
-        if (dedup) {  // TODO revert
-            if (getObjectNearPoint(pos, dedup ? 24.f : 1.f,
-                                   dedup ? isMini && !isFlat ? 60.f : 30.f : 1.f, objectId, rot,
-                                   flipX, flipY) != nullptr) {
-                return;
-            }
+        if (getObjectNearPoint(pos, dedup ? 24.f : 1.f,
+                               dedup ? isMini && !isFlat ? 60.f : 30.f : 1.f, objectId, rot, flipX,
+                               flipY) != nullptr) {
+            return;
+        }
 
-            // check both slope types, for transitions between normal and mini wave
-            if (!isFlat &&
-                getObjectNearPoint(pos, dedup ? 24.f : 1.f, dedup ? isMini ? 30.f : 60.f : 1.f,
-                                   isMini ? ObjectId::SLOPE : ObjectId::SLOPE_GENTLE, rot, flipX,
-                                   flipY) != nullptr) {
-                return;
-            }
+        // check both slope types, for transitions between normal and mini wave
+        if (!isFlat &&
+            getObjectNearPoint(pos, dedup ? 24.f : 1.f, dedup ? isMini ? 30.f : 60.f : 1.f,
+                               isMini ? ObjectId::SLOPE : ObjectId::SLOPE_GENTLE, rot, flipX,
+                               flipY) != nullptr) {
+            return;
         }
 
         if (auto slope = createObject(objectId, pos)) {
-            slope->updateCustomScaleX(scaleX);
             slope->setFlipX(flipX);
             slope->setFlipY(flipY);
             slope->setRotation(rot);
+            slope->updateCustomScaleX(scaleX);
         }
     }
 }
