@@ -1,6 +1,8 @@
 # 1.5.3
 
+- In wave, a slope boundary will be generated instead of spikes
 - Added the option to disable block generation
+- Slightly decreased the number of spikes placed
 
 
 # 1.5.2
