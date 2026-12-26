@@ -347,14 +347,22 @@ void LayoutGeneratorLayer::update(float dt) {
 
         // wave (slopes)
         if (pd->state & PoolState::GAMEMODE_WAVE) {
+            // 10 units is the largest width that the wave hitbox can ever be
+            const float spikeScanRight = pd->pos.x - 5.f;
+
+            int endSign = INT_MAX;
             int fillSign = INT_MAX;
             PlayerTrailData leftTrail{};
             PlayerTrailData rightTrail{};
             for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
                 auto trail = *it;
+                if (trail.pos.x > spikeScanRight) continue;
                 int sign = sgn(trail.velUnscaled.y);
+                if (endSign == INT_MAX) {
+                    endSign = sign;
+                }
                 if (fillSign == INT_MAX) {
-                    if (sign == sgn(pd->velUnscaled.y)) continue;
+                    if (sign == endSign) continue;
                     rightTrail = trail;
                     fillSign = sign;
                 }
@@ -362,14 +370,18 @@ void LayoutGeneratorLayer::update(float dt) {
                 if (sign != fillSign) break;
             }
 
-            const bool isMini = rightTrail.state & PoolState::SIZE_MINI;
-            const CCPoint marginPt{0.f, spikeMargin + rightTrail.rectSize.height / 2.f};
-            log::debug("{} -> {} @ {}", leftTrail.pos.y, rightTrail.pos.y, fillSign);
+            const bool isMini = leftTrail.state & PoolState::SIZE_MINI;
+            const CCPoint marginPt{
+                0.f,
+                spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 10.f : 0.f),
+            };
 
             // dedup boundary creation
             if (m_lastSlopeBoundaryYv == fillSign) {
                 fillSign = INT_MAX;
             } else {
+                log::debug("{} -> {} @ {}", leftTrail.pos.y, rightTrail.pos.y,
+                           rightTrail.velUnscaled.y);
                 m_lastSlopeBoundaryYv = fillSign;
             }
 
@@ -425,15 +437,10 @@ void LayoutGeneratorLayer::update(float dt) {
             float midMaxShrink = 0.0;
             for (auto it = m_playerTrail.rbegin(); it != m_playerTrail.rend(); ++it) {
                 auto trail = *it;
-
-                if (trail.pos.x > spikeScanRight) {
-                    continue;
-                }
+                if (trail.pos.x > spikeScanRight) continue;
 
                 // scan range for gravity changes
-                if (trail.pos.x < pd->pos.x - pd->velUnscaled.x * 30.f) {
-                    break;
-                }
+                if (trail.pos.x < pd->pos.x - pd->velUnscaled.x * 30.f) break;
 
                 if (
                     // airborne or flying or ball/spider
@@ -1077,6 +1084,7 @@ void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, 
                 if (auto block = createObject(ObjectId::BLOCK, pos)) {
                     block->setFlipY(isTop);
                     if (isLast && isSquished) {
+                        // TODO: does not serialize >:|
                         block->setScaleX(abs(startPos.x - endPos.x) / 30.f);
                     }
                 }
