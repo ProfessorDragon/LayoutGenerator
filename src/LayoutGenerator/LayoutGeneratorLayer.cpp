@@ -1091,8 +1091,7 @@ void LayoutGeneratorLayer::placeSpikeInBounds(CCPoint pos, const PlayerTrailData
 void LayoutGeneratorLayer::placeSlopeInBounds(CCPoint pos, const PlayerTrailData& trail, int sign,
                                               bool isTop, bool isMini, bool dedup, float scaleX) {
     const bool isFlat = sign == 0;
-    const float height = isMini && !isFlat ? 60.f : 30.f;
-    if (!isOutOfBounds(pos.y, height, trail)) {
+    if (!isOutOfBounds(pos.y, isMini && !isFlat ? 60.f : 30.f, trail)) {
         const int objectId = isFlat   ? ObjectId::BLOCK
                              : isMini ? ObjectId::SLOPE_GENTLE
                                       : ObjectId::SLOPE;
@@ -1186,8 +1185,8 @@ GameObject* LayoutGeneratorLayer::getObjectNearPoint(CCPoint point, float radius
     auto editor = LevelEditorLayer::get();
     unsigned int length = editor->m_objects->count();
 
-    // only iterate over the most recent objects for efficiency
-    for (int i = length - 1; i > std::max(0u, length - 100); i--) {
+    // only check the most recent objects for efficiency
+    for (int i = length - 1; i > std::max(0, (int)length - 250); i--) {
         GameObject* obj = static_cast<GameObject*>(editor->m_objects->objectAtIndex(i));
         if (obj == nullptr) continue;
         if (objectId != INT_MAX && obj->m_objectID != objectId) continue;
