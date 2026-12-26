@@ -1084,8 +1084,7 @@ void LayoutGeneratorLayer::placeSlopeBoundary(CCPoint startPos, CCPoint endPos, 
                 if (auto block = createObject(ObjectId::BLOCK, pos)) {
                     block->setFlipY(isTop);
                     if (isLast && isSquished) {
-                        // TODO: does not serialize >:|
-                        block->setScaleX(abs(startPos.x - endPos.x) / 30.f);
+                        block->updateCustomScaleX(abs(startPos.x - endPos.x) / 30.f);
                     }
                 }
             }
