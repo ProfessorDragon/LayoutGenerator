@@ -382,7 +382,7 @@ void LayoutGeneratorLayer::update(float dt) {
                 spikeMargin + rightTrail.rectSize.height / 2.f + (isMini ? 10.f : 0.f);
             const bool leftSquished = leftTrail.pos.x - farLeftTrail.pos.x < 30.f;
 
-            log::debug("{} {} / {} {}", leftTrail.pos.y, leftSign, rightTrail.pos.y, rightSign);
+            // log::debug("{} {} / {} {}", leftTrail.pos.y, leftSign, rightTrail.pos.y, rightSign);
 
             // prevent placing random block at the start of the level
             if (leftSquished && farLeftTrail.pos.x <= 0.f)
@@ -428,7 +428,7 @@ void LayoutGeneratorLayer::update(float dt) {
             }
 
             // squished, skip entirely
-            if (rightTrail.pos.x - leftTrail.pos.x < 30.f)
+            if (rightTrail.pos.x - leftTrail.pos.x < 30.f - pd->velScaled.x / 2.f)
                 ;
 
             // flat
