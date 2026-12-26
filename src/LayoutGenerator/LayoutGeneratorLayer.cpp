@@ -353,11 +353,6 @@ void LayoutGeneratorLayer::update(float dt) {
             // 10 units is the largest width that the wave hitbox can ever be
             const float spikeScanRight = pd->pos.x - 5.f;
 
-            // trigger boundaries when any of these flags are changed (direction and size)
-            const int includeStates = PoolState::RISING | PoolState::FALLING |
-                                      PoolState::SIZE_NORMAL | PoolState::SIZE_MINI |
-                                      PoolState::SIZE_BIG;
-
             PlayerTrailData farLeftTrail{CCPoint{FLT_MAX, FLT_MAX}};
             PlayerTrailData leftTrail{CCPoint{FLT_MAX, FLT_MAX}};
             PlayerTrailData rightTrail{CCPoint{FLT_MAX, FLT_MAX}};
@@ -368,12 +363,12 @@ void LayoutGeneratorLayer::update(float dt) {
                 if (rightTrail.pos.x == FLT_MAX) {
                     rightTrail = trail;
                 }
-                if ((trail.state & includeStates) != (rightTrail.state & includeStates) &&
-                    leftTrail.pos.x == FLT_MAX) {
+                if (leftTrail.pos.x == FLT_MAX &&
+                    trail.getWaveState() != rightTrail.getWaveState()) {
                     leftTrail = trail;
                 }
-                if ((trail.state & includeStates) != (leftTrail.state & includeStates) &&
-                    leftTrail.pos.x != FLT_MAX) {
+                if (leftTrail.pos.x != FLT_MAX &&
+                    trail.getWaveState() != leftTrail.getWaveState()) {
                     farLeftTrail = trail;
                     break;
                 }
@@ -857,8 +852,11 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
         // check if ok to place the object at the new position
         if (isOutOfBounds(pos.y, tempObjRect.size.height, pd)) {
             shouldPlace = false;
-        } else if (dedup && getObjectNearPoint(pos, 24.f, 24.f, fish->objectId) != nullptr) {
-            shouldPlace = false;
+        } else if (dedup) {
+            const float dedupDistance = pd->state & PoolState::GAMEMODE_WAVE ? 18.f : 24.f;
+            if (getObjectNearPoint(pos, dedupDistance, dedupDistance, fish->objectId) != nullptr) {
+                shouldPlace = false;
+            }
         }
 
         // check if the object interferes with the last couple frames

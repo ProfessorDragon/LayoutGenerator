@@ -36,21 +36,13 @@ void PlayerData::storeState() {
     state = 0;
 
     float yv = velUnscaled.y * getSign();
-    if (gamemode == PoolState::GAMEMODE_WAVE) {
-        if (yv > 0.f) {
-            state |= PoolState::RISING;
-        } else if (yv < 0.f) {
-            state |= PoolState::FALLING;
-        }
-    } else {
-        if (yv > 1.f) {
-            state |= PoolState::RISING;
-        } else if (yv < -1.f) {
-            state |= PoolState::FALLING;
-        }
-        if (abs(yv) < 3.f) {
-            state |= PoolState::PEAKING;
-        }
+    if (yv > 1.f) {
+        state |= PoolState::RISING;
+    } else if (yv < -1.f) {
+        state |= PoolState::FALLING;
+    }
+    if (abs(yv) < 3.f) {
+        state |= PoolState::PEAKING;
     }
 
     state |= isUpsideDown() ? PoolState::GRAVITY_REVERSE : PoolState::GRAVITY_NORMAL;
@@ -106,3 +98,21 @@ bool PlayerTrailData::isCameraFree() const { return state & PoolState::CAMERA_FR
 bool PlayerTrailData::isUpsideDown() const { return state & PoolState::GRAVITY_REVERSE; }
 
 int PlayerTrailData::getSign() const { return isUpsideDown() ? -1 : 1; }
+
+int PlayerTrailData::getWaveState() const {
+    int waveState = 0;
+
+    // y velocity - not signed
+    if (velUnscaled.y > 0.f) {
+        waveState |= PoolState::RISING;
+    } else if (velUnscaled.y < 0.f) {
+        waveState |= PoolState::FALLING;
+    } else {
+        waveState |= PoolState::PEAKING;
+    }
+
+    // size
+    waveState |= state & (PoolState::SIZE_NORMAL | PoolState::SIZE_NORMAL | PoolState::SIZE_BIG);
+
+    return waveState;
+}

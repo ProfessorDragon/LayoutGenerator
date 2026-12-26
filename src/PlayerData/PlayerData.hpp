@@ -79,4 +79,7 @@ struct PlayerTrailData {
     bool isUpsideDown() const;
 
     int getSign() const;
+
+    /// a slope boundary is created when this hash is changed.
+    int getWaveState() const;
 };
