@@ -46,8 +46,6 @@ class LayoutGeneratorLayer : public CCLayer {
 
     PoolState m_lastPlayerGamemode = PoolState::GAMEMODE_CUBE;
 
-    float m_lastSlopeBoundarySign = 0.f;
-
     CCPoint m_lastSpikeBottomPos;
 
     CCPoint m_lastSpikeTopPos;
@@ -106,8 +104,8 @@ class LayoutGeneratorLayer : public CCLayer {
 
     void placeSpikeInBounds(CCPoint pos, const PlayerTrailData& trail, bool flipY);
 
-    void placeSlopeInBounds(CCPoint pos, PlayerData* pd, bool isGoingUp, bool isTop, bool isMini,
-                            bool dedup);
+    void placeSlopeInBounds(CCPoint pos, const PlayerTrailData& trail, int sign, bool isTop,
+                            bool isMini, bool dedup);
 
     bool doesRectInterfereWithTrail(CCRect rect, float playerX, bool isBlock, bool isMini);
 
