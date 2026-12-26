@@ -36,13 +36,21 @@ void PlayerData::storeState() {
     state = 0;
 
     float yv = velUnscaled.y * getSign();
-    if (yv > 1.f) {
-        state |= PoolState::RISING;
-    } else if (yv < -1.f) {
-        state |= PoolState::FALLING;
-    }
-    if (abs(yv) < 3) {
-        state |= PoolState::PEAKING;
+    if (gamemode == PoolState::GAMEMODE_WAVE) {
+        if (yv > 0.f) {
+            state |= PoolState::RISING;
+        } else if (yv < 0.f) {
+            state |= PoolState::FALLING;
+        }
+    } else {
+        if (yv > 1.f) {
+            state |= PoolState::RISING;
+        } else if (yv < -1.f) {
+            state |= PoolState::FALLING;
+        }
+        if (abs(yv) < 3.f) {
+            state |= PoolState::PEAKING;
+        }
     }
 
     state |= isUpsideDown() ? PoolState::GRAVITY_REVERSE : PoolState::GRAVITY_NORMAL;
