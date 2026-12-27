@@ -564,7 +564,10 @@ void LayoutGeneratorLayer::update(float dt) {
 
             if (yMin < FLT_MAX) {
                 float jumpShrink =
-                    std::min(midMaxShrink, midTrail.state & PoolState::SIZE_MINI ? 30.f : 15.f);
+                    std::min(midMaxShrink, midTrail.state & PoolState::SIZE_MINI &&
+                                                   midTrail.state & PoolState::NOT_FLYING
+                                               ? 30.f
+                                               : 15.f);
                 if (leftTrail.pos.y < midTrail.pos.y - 1.f && pd->pos.y < midTrail.pos.y - 1.f &&
                     !midTrail.isUpsideDown()) {
                     yMin += jumpShrink;
