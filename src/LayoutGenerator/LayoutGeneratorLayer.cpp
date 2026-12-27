@@ -278,32 +278,33 @@ void LayoutGeneratorLayer::update(float dt) {
             }
 
             if (fish->tap == PoolTap::NO) {
-                m_tapBalance -= pd->state & PoolState::HOLD_FLYING ? .5f : 2.f;
-            } else if (fish->tap == PoolTap::TAP) {
+                m_tapBalance -= pd->state & PoolState::HOLD_FLYING ? 1.f : 2.f;
+            } else if (fish->tap & (PoolTap::TAP | PoolTap::HOLD | PoolTap::HOLD_RANDOM)) {
                 m_tapBalance += 1.f;
             } else if (fish->tap == PoolTap::TAP_DELAYED) {
                 m_tapBalance += 1.f;
                 m_shouldTap = PoolTap::TAP;
                 m_shouldTapTimer = 3;
-            } else if (fish->tap & (PoolTap::HOLD | PoolTap::HOLD_RANDOM | PoolTap::RANDOM)) {
-                m_tapBalance += .5f;
+            } else if (fish->tap == PoolTap::RANDOM) {
+                m_tapBalance += 2.f;
             } else if (fish->tap == PoolTap::ANY) {
                 m_tapBalance -= 1.f;
                 if (pd->gamemode & PoolState::NOT_FLYING) {
                     m_shouldTap = PoolTap::NO;
                 } else if (pd->gamemode & PoolState::HOLD_FLYING && utils::random::chance(0.5)) {
                     m_shouldTap = pd->isClicking() ? PoolTap::NO : PoolTap::HOLD;
-                    m_shouldTapTimer = 3;
+                    if (pd->gamemode & PoolState::GAMEMODE_SHIP || fish->tags & PoolTag::GRAVITY) {
+                        m_shouldTapTimer = 3;
+                    }
                 }
 
                 // place another object soon, because we can
-                // maybe a fish->canPlaceAgain field would be useful in the future? or
-                // fish->placeAgainChance?
+                // maybe a fish->canPlaceAgain field would be useful in the future?
+                // or fish->placeAgainChance?
                 if (utils::random::chance(0.5)) {
                     m_placeAgainTimer = 2;
 
                     // ensure we have enough ground for the next fish if the player is grounded
-                    // currently
                     if (mod->getSettingValue<bool>("blocks-enabled") &&
                         (pd->state & PoolState::GROUNDED)) {
                         log::debug("{} {} GROUNDED PLACEAGAIN", m_fishId, fish->name);
@@ -610,21 +611,27 @@ void LayoutGeneratorLayer::update(float dt) {
             float mid = (m_boundsFloor + m_boundsCeil) / 2.f;
             if (pd->state & PoolState::GAMEMODE_SHIP) {
                 mid -= pd->velScaled.y * 10.f;
-            } else if (pd->state & PoolState::GAMEMODE_WAVE) {
-                m_shouldTapTimer = 3;
             }
 
             bool push = pd->pos.y * pd->getSign() < mid * pd->getSign();
-
-            float dist = abs(pd->pos.y - mid);
-            if (dist < 60 && utils::random::chance((1 - dist / 60.f) * .5f)) push = !push;
-
             if (push != pd->isClicking()) {
                 if (push) {
                     pd->player->pushButton(PlayerButton::Jump);
                 } else {
                     pd->player->releaseButton(PlayerButton::Jump);
                 }
+            }
+
+            // if the player will pass the middle this frame, change tap strategy
+            float nextYv = pd->velScaled.y;
+            if (pd->state & PoolState::GAMEMODE_WAVE) {
+                nextYv = abs(nextYv) * pd->getSign() * (push ? 1 : -1);
+            }
+            if (push != ((pd->pos.y + nextYv) * pd->getSign() < mid * pd->getSign())) {
+                if (pd->state & PoolState::GAMEMODE_SHIP || utils::random::chance(0.5)) {
+                    push = !push;
+                }
+                m_shouldTap = push ? PoolTap::HOLD : PoolTap::NO;
             }
         } else if ((bool)(m_shouldTap & PoolTap::TAP_OR_HOLD) != pd->isClicking()) {
             if (m_shouldTap & PoolTap::TAP_OR_HOLD) {
@@ -853,13 +860,6 @@ void LayoutGeneratorLayer::placeFish(PlayerData* pd, const PoolObject* fish, boo
         // y override
         if (useLastY) {
             pos.y = m_lastPlacedFishPos.y;
-        }
-
-        // in wave, move portals vertically in the direction of movement (it looks nicer)
-        if (fish->tags & PoolTag::PORTAL && fish->rotation == 0.f &&
-            pd->state & PoolState::GAMEMODE_WAVE) {
-            pos.y += 15.f * pd->getSign() * (pd->isClicking() ? -1 : 1) *
-                     (pd->velUnscaled.y != 0.f ? -1 : 1) * (fish->tags & PoolTag::GRAVITY ? -1 : 1);
         }
 
         // check if ok to place the object at the new position

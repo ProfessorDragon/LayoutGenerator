@@ -2,7 +2,6 @@
 
 - Improved wave gameplay:
     - A slope boundary will be generated instead of spikes
-    - Tweaked portal spawn positions
     - Decreased probability of jitter click sections
 - Added the option to disable block generation entirely
 - Tweaked block platform and spike generation
