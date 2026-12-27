@@ -377,8 +377,8 @@ void LayoutGeneratorLayer::update(float dt) {
                 }
             }
 
-            const float leftSign = sgn(leftTrail.velUnscaled.y);
-            const float rightSign = sgn(rightTrail.velUnscaled.y);
+            const int leftSign = sgn(leftTrail.velUnscaled.y);
+            const int rightSign = sgn(rightTrail.velUnscaled.y);
             const bool leftSquished = leftTrail.pos.x - farLeftTrail.pos.x < 30.f;
 
             // log::debug("{} {} / {} {}", leftTrail.pos.y, leftSign, rightTrail.pos.y, rightSign);
